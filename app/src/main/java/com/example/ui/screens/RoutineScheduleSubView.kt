@@ -58,6 +58,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -833,6 +834,31 @@ private fun ScheduleBlockEditorDialog(
                     }
                 }
 
+                val modeChipColors = FilterChipDefaults.filterChipColors(
+                    containerColor = palette.surface,
+                    labelColor = palette.textSecondary,
+                    iconColor = palette.textSecondary,
+                    selectedContainerColor = palette.tealPrimary,
+                    selectedLabelColor = palette.onPrimaryAccent,
+                    selectedLeadingIconColor = palette.onPrimaryAccent
+                )
+                val selectedChipBorder = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = true,
+                    borderColor = palette.outline.copy(alpha = 0.7f),
+                    selectedBorderColor = palette.tealPrimary,
+                    borderWidth = 1.dp,
+                    selectedBorderWidth = 1.5.dp
+                )
+                val unselectedChipBorder = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = false,
+                    borderColor = palette.outline.copy(alpha = 0.7f),
+                    selectedBorderColor = palette.tealPrimary,
+                    borderWidth = 1.dp,
+                    selectedBorderWidth = 1.5.dp
+                )
+
                 // Weekly Days vs Specific Date selector
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -842,40 +868,85 @@ private fun ScheduleBlockEditorDialog(
                         selected = !useSpecificDate,
                         onClick = { useSpecificDate = false },
                         leadingIcon = { Icon(Icons.Default.Repeat, contentDescription = null, modifier = Modifier.size(15.dp)) },
-                        label = { Text(strings.routineWeeklyDaysLabel) },
+                        label = {
+                            Text(
+                                strings.routineWeeklyDaysLabel,
+                                fontWeight = if (!useSpecificDate) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1
+                            )
+                        },
+                        colors = modeChipColors,
+                        border = if (!useSpecificDate) selectedChipBorder else unselectedChipBorder,
                         modifier = Modifier.weight(1f)
                     )
                     FilterChip(
                         selected = useSpecificDate,
                         onClick = { useSpecificDate = true },
                         leadingIcon = { Icon(Icons.Default.CalendarMonth, contentDescription = null, modifier = Modifier.size(15.dp)) },
-                        label = { Text(strings.routineSpecificDateLabel) },
+                        label = {
+                            Text(
+                                strings.routineSpecificDateLabel,
+                                fontWeight = if (useSpecificDate) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1
+                            )
+                        },
+                        colors = modeChipColors,
+                        border = if (useSpecificDate) selectedChipBorder else unselectedChipBorder,
                         modifier = Modifier.weight(1f)
                     )
                 }
 
                 if (!useSpecificDate) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        FilterChip(
-                            selected = daysMask == 127,
-                            onClick = { daysMask = 127 },
-                            label = { Text(strings.routineEverydayLabel) }
-                        )
-                        weekDayOptions.forEach { d ->
-                            val bit = 1 shl d.bitIndex
-                            val isSelected = (daysMask and bit) != 0
+                    val allSelected = daysMask == 127
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
                             FilterChip(
-                                selected = isSelected,
-                                onClick = {
-                                    val toggled = daysMask xor bit
-                                    daysMask = if (toggled == 0) bit else toggled
+                                selected = allSelected,
+                                onClick = { daysMask = if (allSelected) 0 else 127 },
+                                label = {
+                                    Text(
+                                        strings.routineEverydayLabel,
+                                        fontWeight = if (allSelected) FontWeight.Bold else FontWeight.Medium,
+                                        maxLines = 1
+                                    )
                                 },
-                                label = { Text(if (uiLang == UiLanguage.BANGLA) d.shortBn else d.shortEn) }
+                                colors = modeChipColors,
+                                border = if (allSelected) selectedChipBorder else unselectedChipBorder,
+                                modifier = Modifier.testTag("routine_everyday_chip")
+                            )
+                            weekDayOptions.forEach { d ->
+                                val bit = 1 shl d.bitIndex
+                                val isSelected = (daysMask and bit) != 0
+                                FilterChip(
+                                    selected = isSelected,
+                                    onClick = { daysMask = daysMask xor bit },
+                                    label = {
+                                        Text(
+                                            text = if (uiLang == UiLanguage.BANGLA) d.shortBn else d.shortEn,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            maxLines = 1
+                                        )
+                                    },
+                                    colors = modeChipColors,
+                                    border = if (isSelected) selectedChipBorder else unselectedChipBorder,
+                                    modifier = Modifier.testTag("routine_day_chip_${d.bitIndex}")
+                                )
+                            }
+                        }
+                        if (daysMask == 0) {
+                            Text(
+                                text = when (uiLang) {
+                                    UiLanguage.BANGLA -> "কমপক্ষে ১টি দিন সিলেক্ট করুন"
+                                    UiLanguage.BANGLISH -> "Kompokkhe 1ta din select koro"
+                                    UiLanguage.ENGLISH -> "Select at least 1 day"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.amberWarning
                             )
                         }
                     }
@@ -946,7 +1017,9 @@ private fun ScheduleBlockEditorDialog(
             }
         },
         confirmButton = {
-            Button(onClick = {
+            Button(
+                enabled = useSpecificDate || daysMask != 0,
+                onClick = {
                 val startTotal = startHour * 60 + startMinute
                 val endTotal = endHour * 60 + endMinute
                 val (finalEndHr, finalEndMin) = if (endTotal <= startTotal) {

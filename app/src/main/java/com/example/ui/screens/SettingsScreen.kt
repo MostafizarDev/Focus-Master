@@ -54,6 +54,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Logout
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.RecordVoiceOver
@@ -111,6 +112,7 @@ import com.example.model.VoiceGenderPreference
 import com.example.model.VoiceProfile
 import com.example.sync.DriveBackupFile
 import com.example.sync.SyncUserProfile
+import com.example.ui.components.AppWalkthroughTourDialog
 import com.example.ui.components.CommandGlassCard
 import com.example.ui.components.CommandPrimaryButton
 import com.example.ui.components.CommandTonalButton
@@ -186,6 +188,7 @@ fun SettingsScreen(
     var deleteConfirmInput by remember { mutableStateOf("") }
     var showShareDialog by remember { mutableStateOf(false) }
     var isPreparingApk by remember { mutableStateOf(false) }
+    var showAppTour by remember { mutableStateOf(false) }
     val hasDeviceLock = remember(context) { canAuthenticateWithDevice(context) }
 
     val driveAuthLauncher = rememberLauncherForActivityResult(
@@ -1270,18 +1273,67 @@ fun SettingsScreen(
                 }
             }
 
-            // 5. Guide & About (inside Settings)
+            // Support & Info Group Label
             item {
+                val supportHeader = when (settings.uiLanguage) {
+                    UiLanguage.BANGLA -> "সাহায্য ও তথ্য"
+                    UiLanguage.BANGLISH -> "HELP & INFORMATION"
+                    UiLanguage.ENGLISH -> "SUPPORT & INFO"
+                }
+                Text(
+                    text = supportHeader,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.textMuted,
+                    modifier = Modifier.padding(start = 6.dp, top = 6.dp)
+                )
+            }
+
+            // 5. Help & App Guide (standalone)
+            item {
+                val helpSectionTitle = when (settings.uiLanguage) {
+                    UiLanguage.BANGLA -> "সাহায্য ও অ্যাপ গাইড"
+                    UiLanguage.BANGLISH -> "Help & App Guide"
+                    UiLanguage.ENGLISH -> "Help & App Guide"
+                }
+                val helpSectionSummary = when (settings.uiLanguage) {
+                    UiLanguage.BANGLA -> "অ্যানিমেটেড ট্যুর, কোথায় কী আছে ও টিপস"
+                    UiLanguage.BANGLISH -> "Animated tour, kothay ki ache o tips"
+                    UiLanguage.ENGLISH -> "Animated tour, where everything is & tips"
+                }
                 CollapsibleSettingsCard(
-                    title = strings.helpTitle,
-                    summary = "Focus Master v${BuildConfig.VERSION_NAME} • ${strings.helpGuideTitle}",
-                    icon = Icons.Default.Info,
-                    accent = palette.blueSecondary,
+                    title = helpSectionTitle,
+                    summary = helpSectionSummary,
+                    icon = Icons.Default.MenuBook,
+                    accent = palette.tealPrimary,
                     expanded = expandedSection == 4,
                     onToggle = { expandedSection = if (expandedSection == 4) -1 else 4 },
-                    modifier = Modifier.testTag("settings_guide_about_section")
+                    modifier = Modifier.testTag("settings_help_section")
                 ) {
-                    GuideAndAboutCards()
+                    HelpGuideSection(
+                        uiLanguage = settings.uiLanguage,
+                        onStartTour = { showAppTour = true }
+                    )
+                }
+            }
+
+            // 6. About & Developer (standalone)
+            item {
+                val aboutSectionTitle = when (settings.uiLanguage) {
+                    UiLanguage.BANGLA -> "অ্যাপ ও ডেভেলপার"
+                    UiLanguage.BANGLISH -> "About & Developer"
+                    UiLanguage.ENGLISH -> "About & Developer"
+                }
+                CollapsibleSettingsCard(
+                    title = aboutSectionTitle,
+                    summary = "Focus Master v${BuildConfig.VERSION_NAME} • Mostafizar Rahman",
+                    icon = Icons.Default.Info,
+                    accent = palette.blueSecondary,
+                    expanded = expandedSection == 5,
+                    onToggle = { expandedSection = if (expandedSection == 5) -1 else 5 },
+                    modifier = Modifier.testTag("settings_about_developer_section")
+                ) {
+                    AboutAndDeveloperSection(uiLanguage = settings.uiLanguage)
                 }
             }
 
@@ -1436,6 +1488,13 @@ fun SettingsScreen(
                     Text("Close")
                 }
             }
+        )
+    }
+
+    if (showAppTour) {
+        AppWalkthroughTourDialog(
+            uiLanguage = settings.uiLanguage,
+            onDismiss = { showAppTour = false }
         )
     }
 

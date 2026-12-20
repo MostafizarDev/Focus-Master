@@ -82,6 +82,7 @@ import com.example.blocker.AppMonitorService
 import com.example.coach.ExternalAssistantLauncher
 import com.example.model.AppThemeStyle
 import com.example.ui.components.AppLockOverlay
+import com.example.ui.components.AppWalkthroughTourDialog
 import com.example.ui.components.canAuthenticateWithDevice
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.LocalAppStrings
@@ -617,6 +618,7 @@ private fun FocusCommanderAppRoot(
                             lastOverrideReason = lastOverrideReason
                         )
                         OverlayDestination.HELP_ABOUT -> HelpAndAboutScreen(
+                            uiLanguage = state.settings.uiLanguage,
                             onBack = { overlayDest = OverlayDestination.SETTINGS }
                         )
                         OverlayDestination.NONE -> when (activeTab) {
@@ -753,5 +755,11 @@ private fun FocusCommanderAppRoot(
             visible = isAppLocked && state.settings.appLockEnabled,
             onUnlocked = { isAppLocked = false }
         )
+        if (!state.settings.hasSeenAppTour && !(isAppLocked && state.settings.appLockEnabled)) {
+            AppWalkthroughTourDialog(
+                uiLanguage = state.settings.uiLanguage,
+                onDismiss = { viewModel.updateSettings { it.copy(hasSeenAppTour = true) } }
+            )
+        }
     }
 }
