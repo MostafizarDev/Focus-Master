@@ -59,6 +59,7 @@ import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Verified
@@ -116,6 +117,9 @@ import com.example.ui.components.CommandTonalButton
 import com.example.ui.components.CompactIconBadge
 import com.example.ui.components.FixedScreenHeader
 import com.example.ui.components.GoogleProfileAvatar
+import com.example.ui.components.disciplineModeColor
+import com.example.ui.components.shareFocusMasterApk
+import com.example.ui.components.shareFocusMasterApp
 import com.example.ui.components.IroncladUnlockDialog
 import com.example.ui.components.StatusPill
 import com.example.ui.components.StrictGuardUnlockDialog
@@ -180,6 +184,8 @@ fun SettingsScreen(
     var showDeleteStep1 by remember { mutableStateOf(false) }
     var showDeleteStep2 by remember { mutableStateOf(false) }
     var deleteConfirmInput by remember { mutableStateOf("") }
+    var showShareDialog by remember { mutableStateOf(false) }
+    var isPreparingApk by remember { mutableStateOf(false) }
     val hasDeviceLock = remember(context) { canAuthenticateWithDevice(context) }
 
     val driveAuthLauncher = rememberLauncherForActivityResult(
@@ -269,7 +275,8 @@ fun SettingsScreen(
                             sizeDp = 58,
                             isSignedIn = syncUserProfile != null,
                             showVerifiedDot = true,
-                            dotRingColor = palette.card
+                            dotRingColor = palette.card,
+                            statusAccentColor = disciplineModeColor(settings.disciplineMode)
                         )
                         Column(
                             modifier = Modifier.weight(1f),
@@ -1278,8 +1285,158 @@ fun SettingsScreen(
                 }
             }
 
+            // 6. Share Focus Master
+            item {
+                val shareTitle = when (settings.uiLanguage) {
+                    UiLanguage.BANGLA -> "Focus Master শেয়ার করুন"
+                    UiLanguage.BANGLISH -> "Share Focus Master"
+                    UiLanguage.ENGLISH -> "Share Focus Master"
+                }
+                val shareSubtitle = when (settings.uiLanguage) {
+                    UiLanguage.BANGLA -> "সরাসরি APK ফাইল বা ইনভাইট মেসেজ শেয়ার করুন"
+                    UiLanguage.BANGLISH -> "Direct APK file ba invite message share koro"
+                    UiLanguage.ENGLISH -> "Send the APK file directly or share an invite message"
+                }
+                val shareBtnText = when (settings.uiLanguage) {
+                    UiLanguage.BANGLA -> "শেয়ার"
+                    UiLanguage.BANGLISH -> "Share"
+                    UiLanguage.ENGLISH -> "Share"
+                }
+                CommandGlassCard(
+                    borderColor = palette.tealPrimary.copy(alpha = 0.35f),
+                    onClick = { showShareDialog = true },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("settings_share_app_card")
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        CompactIconBadge(
+                            icon = Icons.Default.Share,
+                            accent = palette.tealPrimary,
+                            sizeDp = 38,
+                            iconSizeDp = 19
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = shareTitle,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.textPrimary
+                            )
+                            Text(
+                                text = shareSubtitle,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.textSecondary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        CommandTonalButton(
+                            text = shareBtnText,
+                            icon = Icons.Default.Share,
+                            accent = palette.tealPrimary,
+                            onClick = { showShareDialog = true },
+                            modifier = Modifier.testTag("settings_share_app_btn")
+                        )
+                    }
+                }
+            }
+
             item { Spacer(Modifier.height(20.dp)) }
         }
+    }
+
+    if (showShareDialog) {
+        val dlgTitle = when (settings.uiLanguage) {
+            UiLanguage.BANGLA -> "Focus Master শেয়ার করুন"
+            UiLanguage.BANGLISH -> "Share Focus Master"
+            UiLanguage.ENGLISH -> "Share Focus Master"
+        }
+        val dlgDesc = when (settings.uiLanguage) {
+            UiLanguage.BANGLA -> "অ্যাপটি এখনো Play Store-এ নেই — তাই সরাসরি APK ফাইল অথবা ইনভাইট মেসেজ পাঠাতে পারবেন।"
+            UiLanguage.BANGLISH -> "App-ta ekhono Play Store-e nei — tai direct APK file ba invite message pathate parben."
+            UiLanguage.ENGLISH -> "Since the app isn't on Play Store yet, you can send the installed APK file directly or share an invite message."
+        }
+        val apkBtnLabel = when (settings.uiLanguage) {
+            UiLanguage.BANGLA -> "APK ফাইল শেয়ার করুন"
+            UiLanguage.BANGLISH -> "Share APK File"
+            UiLanguage.ENGLISH -> "Share APK File"
+        }
+        val msgBtnLabel = when (settings.uiLanguage) {
+            UiLanguage.BANGLA -> "ইনভাইট মেসেজ শেয়ার করুন"
+            UiLanguage.BANGLISH -> "Share Invite Message"
+            UiLanguage.ENGLISH -> "Share Invite Message"
+        }
+        AlertDialog(
+            onDismissRequest = { if (!isPreparingApk) showShareDialog = false },
+            containerColor = palette.card,
+            shape = RoundedCornerShape(20.dp),
+            title = {
+                Text(dlgTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = dlgDesc,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textSecondary
+                    )
+                    CommandPrimaryButton(
+                        text = apkBtnLabel,
+                        icon = Icons.Default.FileUpload,
+                        loading = isPreparingApk,
+                        onClick = {
+                            if (isPreparingApk) return@CommandPrimaryButton
+                            isPreparingApk = true
+                            scope.launch {
+                                val res = shareFocusMasterApk(context, settings.uiLanguage)
+                                isPreparingApk = false
+                                showShareDialog = false
+                                res.onFailure {
+                                    Toast.makeText(
+                                        context,
+                                        "Could not share APK file. Sharing message instead.",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                    shareFocusMasterApp(context, settings.uiLanguage)
+                                }
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("share_dialog_apk_btn")
+                    )
+                    CommandTonalButton(
+                        text = msgBtnLabel,
+                        icon = Icons.Default.Share,
+                        accent = palette.blueSecondary,
+                        enabled = !isPreparingApk,
+                        onClick = {
+                            showShareDialog = false
+                            shareFocusMasterApp(context, settings.uiLanguage)
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("share_dialog_msg_btn")
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { showShareDialog = false },
+                    enabled = !isPreparingApk
+                ) {
+                    Text("Close")
+                }
+            }
+        )
     }
 
     val targetMode = pendingDisciplineMode

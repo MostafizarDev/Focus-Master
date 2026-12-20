@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AddCircleOutline
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.BarChart
@@ -41,8 +40,6 @@ import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.filled.VerifiedUser
-import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -73,14 +70,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
-import com.example.blocker.IroncladChallengeEngine
 import com.example.data.local.ScheduleBlockEntity
 import com.example.data.local.TaskEntity
 import com.example.domain.EntertainmentUnlockState
 import com.example.domain.ScheduleFallbackAdvisor
 import com.example.model.AppThemeStyle
 import com.example.model.DisciplineMode
-import com.example.model.EnforcementHealthState
 import com.example.model.TaskStatus
 import com.example.model.UiLanguage
 import com.example.sync.SyncUserProfile
@@ -91,6 +86,7 @@ import com.example.ui.components.GoogleProfileAvatar
 import com.example.ui.components.ProfileQuickDialog
 import com.example.ui.components.PulsingStatusDot
 import com.example.ui.components.StatusPill
+import com.example.ui.components.disciplineModeColor
 import com.example.ui.i18n.LocalAppStrings
 import com.example.ui.theme.LocalFocusPalette
 import com.example.viewmodel.MainUiState
@@ -169,7 +165,7 @@ fun DashboardScreen(
     }
     val deadlineFormatter = remember { SimpleDateFormat("hh:mm a", Locale.US) }
 
-    val modeShort = state.settings.disciplineMode.shortLabel
+    val modeColor = disciplineModeColor(state.settings.disciplineMode)
 
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -206,7 +202,8 @@ fun DashboardScreen(
                             sizeDp = 32,
                             isSignedIn = syncUserProfile != null,
                             showVerifiedDot = true,
-                            dotRingColor = palette.canvas
+                            dotRingColor = palette.canvas,
+                            statusAccentColor = modeColor
                         )
                     }
                 }
@@ -265,132 +262,6 @@ fun DashboardScreen(
                                 style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
                                 color = palette.tealPrimary,
                                 fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Shield & Discipline Health Banner
-            item {
-                val healthState = state.enforcementHealth?.state ?: EnforcementHealthState.PROTECTION_DISABLED
-                val fg = when (healthState) {
-                    EnforcementHealthState.PROTECTION_ACTIVE -> palette.emeraldSuccess
-                    EnforcementHealthState.PROTECTION_DEGRADED -> palette.amberWarning
-                    EnforcementHealthState.PROTECTION_DISABLED -> palette.crimsonError
-                }
-                val shortLabel = when (healthState) {
-                    EnforcementHealthState.PROTECTION_ACTIVE -> "ACTIVE"
-                    EnforcementHealthState.PROTECTION_DEGRADED -> "DEGRADED"
-                    EnforcementHealthState.PROTECTION_DISABLED -> if (state.isMonitorRunning) "SETUP" else "OFF"
-                }
-                val isIronclad = state.settings.disciplineMode == DisciplineMode.IRONCLAD
-                val isShieldLive = healthState == EnforcementHealthState.PROTECTION_ACTIVE || isIronclad
-                val stripAccent = if (isIronclad) palette.crimsonError else fg
-                val lockRemaining = IroncladChallengeEngine.formatRemainingLock(
-                    state.settings.ironcladLockUntilMillis,
-                    nowMillis,
-                    lang
-                )
-                val socialLimit = state.settings.dailySocialLimitMinutes
-                val showQuotaSubRow = socialLimit > 0 || lockRemaining.isNotBlank()
-
-                CommandGlassCard(
-                    borderColor = fg.copy(alpha = 0.38f),
-                    cornerRadius = 15.dp,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                    onClick = onOpenBlockerClick,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("dashboard_health_banner")
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            CompactIconBadge(
-                                icon = when {
-                                    isIronclad -> Icons.Default.Lock
-                                    healthState == EnforcementHealthState.PROTECTION_ACTIVE -> Icons.Default.VerifiedUser
-                                    else -> Icons.Default.WarningAmber
-                                },
-                                accent = stripAccent,
-                                sizeDp = 34,
-                                iconSizeDp = 18
-                            )
-                            Text(
-                                text = "${strings.navBlocker} • $modeShort",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = palette.textPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            if (isShieldLive) {
-                                PulsingStatusDot(color = stripAccent, sizeDp = 6)
-                            }
-                            StatusPill(text = shortLabel, accent = fg)
-                            Icon(
-                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                contentDescription = null,
-                                tint = palette.textMuted,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-                    if (showQuotaSubRow) {
-                        val ratio = if (socialLimit > 0) {
-                            (state.todaySocialMinutes.toFloat() / socialLimit.toFloat()).coerceIn(0f, 1f)
-                        } else 0f
-                        val barColor = when {
-                            ratio >= 1f -> palette.crimsonError
-                            ratio >= 0.8f -> palette.amberWarning
-                            else -> palette.tealPrimary
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (socialLimit > 0) {
-                                Text(
-                                    text = "${strings.socialUsage}: ${state.todaySocialMinutes}/${socialLimit}m",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = barColor
-                                )
-                            } else {
-                                Spacer(Modifier.size(1.dp))
-                            }
-                            if (lockRemaining.isNotBlank()) {
-                                Text(
-                                    text = "Ironclad • $lockRemaining",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                    fontWeight = FontWeight.Bold,
-                                    color = palette.crimsonError
-                                )
-                            }
-                        }
-                        if (socialLimit > 0) {
-                            LinearProgressIndicator(
-                                progress = { ratio },
-                                color = barColor,
-                                trackColor = palette.outline.copy(alpha = 0.45f),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(4.dp)
-                                    .clip(RoundedCornerShape(2.dp))
                             )
                         }
                     }
@@ -837,6 +708,7 @@ fun DashboardScreen(
             todayFocusMinutes = state.todayFocusMinutes,
             lastCloudSyncAtMillis = state.settings.lastCloudSyncAtMillis,
             isSyncing = isSyncing,
+            disciplineMode = state.settings.disciplineMode,
             onDismiss = { showProfileDialog = false },
             onSignInGoogle = onSignInGoogle,
             onBackupNow = onBackupToCloud,

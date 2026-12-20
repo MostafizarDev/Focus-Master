@@ -1,6 +1,10 @@
 package com.example.ui.components
 
+import android.content.ClipData
+import android.content.Context
 import android.content.Intent
+import androidx.core.content.FileProvider
+import com.example.BuildConfig
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -46,8 +50,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.example.model.DisciplineMode
+import com.example.model.UiLanguage
 import com.example.sync.SyncUserProfile
 import com.example.ui.theme.LocalFocusPalette
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -67,9 +76,85 @@ fun focusRankForScore(score: Int): String = when {
     else -> "Starter"
 }
 
+@Composable
+fun disciplineModeColor(mode: DisciplineMode): Color {
+    val palette = LocalFocusPalette.current
+    return when (mode) {
+        DisciplineMode.NORMAL -> palette.tealPrimary
+        DisciplineMode.STRICT -> palette.blueSecondary
+        DisciplineMode.DEEP_FOCUS -> palette.amberWarning
+        DisciplineMode.IRONCLAD -> palette.crimsonError
+    }
+}
+
+fun shareFocusMasterApp(context: Context, language: UiLanguage) {
+    val version = BuildConfig.VERSION_NAME
+    val message = when (language) {
+        UiLanguage.BANGLA ->
+            "Focus Master (v$version) — আমি এই অ্যাপটি দিয়ে প্রতিদিনের কাজ, ফোকাস টাইমার ও অপ্রয়োজনীয় অ্যাপ ব্লকিং এক জায়গায় সামলাই। চাইলে আমার কাছ থেকে APK নিয়ে ব্যবহার করে দেখুন!"
+        UiLanguage.BANGLISH ->
+            "Focus Master (v$version) — ami ei app diye daily kaj, focus timer ar distracting app blocking ek jaygay manage kori. Chaile amar kach theke APK niye try kore dekho!"
+        UiLanguage.ENGLISH ->
+            "Focus Master (v$version) — I use this app to manage daily tasks, focus sessions, and distracting app blocking in one place. Ask me for the APK if you want to try it!"
+    }
+    val chooserTitle = when (language) {
+        UiLanguage.BANGLA -> "Focus Master শেয়ার করুন"
+        UiLanguage.BANGLISH -> "Share Focus Master"
+        UiLanguage.ENGLISH -> "Share Focus Master"
+    }
+    runCatching {
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "Focus Master v$version")
+            putExtra(Intent.EXTRA_TEXT, message)
+        }
+        context.startActivity(Intent.createChooser(intent, chooserTitle))
+    }
+}
+
+suspend fun shareFocusMasterApk(context: Context, language: UiLanguage): Result<Unit> = runCatching {
+    val appContext = context.applicationContext
+    val version = BuildConfig.VERSION_NAME
+    val apkFile = withContext(Dispatchers.IO) {
+        val sourceApk = File(appContext.applicationInfo.sourceDir)
+        require(sourceApk.exists() && sourceApk.canRead()) { "APK file unavailable" }
+        val shareDir = File(appContext.cacheDir, "shared").apply { mkdirs() }
+        val outFile = File(shareDir, "FocusMaster-v$version.apk")
+        if (!outFile.exists() || outFile.length() != sourceApk.length()) {
+            sourceApk.inputStream().use { input ->
+                outFile.outputStream().use { output ->
+                    input.copyTo(output)
+                }
+            }
+        }
+        outFile
+    }
+    val uri = FileProvider.getUriForFile(appContext, "${appContext.packageName}.fileprovider", apkFile)
+    val chooserTitle = when (language) {
+        UiLanguage.BANGLA -> "Focus Master APK শেয়ার করুন"
+        UiLanguage.BANGLISH -> "Share Focus Master APK"
+        UiLanguage.ENGLISH -> "Share Focus Master APK"
+    }
+    withContext(Dispatchers.Main) {
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "application/vnd.android.package-archive"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, "Focus Master v$version APK")
+            clipData = ClipData.newRawUri("Focus Master APK", uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val chooser = Intent.createChooser(intent, chooserTitle).apply {
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(chooser)
+    }
+}
+
 /**
  * Circular Google profile avatar with a crisp monogram/icon fallback layered underneath
  * so offline or slow image loads never render a blank circle.
+ * When [statusAccentColor] is provided, both the circular border ring and bottom-end dot
+ * adopt that color (e.g., to reflect the active Discipline Mode).
  */
 @Composable
 fun GoogleProfileAvatar(
@@ -80,15 +165,21 @@ fun GoogleProfileAvatar(
     isSignedIn: Boolean,
     showVerifiedDot: Boolean = false,
     dotRingColor: Color? = null,
+    statusAccentColor: Color? = null,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalFocusPalette.current
     val resolvedPhoto = remember(photoUrl) { upgradeGooglePhotoUrl(photoUrl) }
-    val ringBrush = if (isSignedIn) {
-        Brush.linearGradient(listOf(palette.tealPrimary, palette.emeraldSuccess))
-    } else {
-        Brush.linearGradient(listOf(palette.outline, palette.outline.copy(alpha = 0.7f)))
+    val ringBrush = when {
+        statusAccentColor != null -> Brush.linearGradient(
+            listOf(statusAccentColor, statusAccentColor.copy(alpha = 0.85f))
+        )
+        isSignedIn -> Brush.linearGradient(listOf(palette.tealPrimary, palette.emeraldSuccess))
+        else -> Brush.linearGradient(listOf(palette.outline, palette.outline.copy(alpha = 0.7f)))
     }
+    val dotColor = statusAccentColor ?: palette.emeraldSuccess
+    val initialColor = statusAccentColor ?: palette.tealPrimary
+    val borderWidth = if (sizeDp >= 48) 2.2.dp else if (statusAccentColor != null) 2.dp else 1.5.dp
     val initial = remember(displayName, email) {
         (displayName?.takeIf { it.isNotBlank() } ?: email?.takeIf { it.isNotBlank() } ?: "F")
             .trim()
@@ -104,12 +195,12 @@ fun GoogleProfileAvatar(
                 .background(
                     Brush.linearGradient(
                         listOf(
-                            palette.tealPrimary.copy(alpha = 0.22f),
-                            palette.blueSecondary.copy(alpha = 0.22f)
+                            initialColor.copy(alpha = 0.22f),
+                            (statusAccentColor ?: palette.blueSecondary).copy(alpha = 0.16f)
                         )
                     )
                 )
-                .border(if (sizeDp >= 48) 2.dp else 1.5.dp, ringBrush, CircleShape),
+                .border(borderWidth, ringBrush, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             if (isSignedIn) {
@@ -119,13 +210,13 @@ fun GoogleProfileAvatar(
                     else if (sizeDp >= 40) MaterialTheme.typography.titleMedium
                     else MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
-                    color = palette.tealPrimary
+                    color = initialColor
                 )
             } else {
                 Icon(
                     imageVector = Icons.Default.AccountCircle,
                     contentDescription = null,
-                    tint = palette.tealPrimary,
+                    tint = initialColor,
                     modifier = Modifier.size((sizeDp * 0.68f).dp)
                 )
             }
@@ -136,19 +227,19 @@ fun GoogleProfileAvatar(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(if (sizeDp >= 48) 2.dp else 1.5.dp)
+                        .padding(if (sizeDp >= 48) 2.5.dp else 2.dp)
                         .clip(CircleShape)
                 )
             }
         }
-        if (showVerifiedDot && isSignedIn) {
+        if (showVerifiedDot && (isSignedIn || statusAccentColor != null)) {
             val dotSize = if (sizeDp >= 52) 15.dp else 10.dp
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .size(dotSize)
                     .clip(CircleShape)
-                    .background(palette.emeraldSuccess)
+                    .background(dotColor)
                     .border(2.dp, dotRingColor ?: palette.card, CircleShape)
             )
         }
@@ -163,6 +254,7 @@ fun ProfileQuickDialog(
     todayFocusMinutes: Int,
     lastCloudSyncAtMillis: Long,
     isSyncing: Boolean,
+    disciplineMode: DisciplineMode? = null,
     onDismiss: () -> Unit,
     onSignInGoogle: () -> Unit,
     onBackupNow: () -> Unit,
@@ -171,6 +263,7 @@ fun ProfileQuickDialog(
 ) {
     val palette = LocalFocusPalette.current
     val context = LocalContext.current
+    val modeColor = disciplineMode?.let { disciplineModeColor(it) }
     val rank = remember(focusScore) { focusRankForScore(focusScore) }
     val lastSyncLabel = remember(lastCloudSyncAtMillis) {
         if (lastCloudSyncAtMillis > 0L) {
@@ -200,7 +293,8 @@ fun ProfileQuickDialog(
                     sizeDp = 72,
                     isSignedIn = profile != null,
                     showVerifiedDot = true,
-                    dotRingColor = palette.card
+                    dotRingColor = palette.card,
+                    statusAccentColor = modeColor
                 )
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -243,9 +337,12 @@ fun ProfileQuickDialog(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    if (disciplineMode != null && modeColor != null) {
+                        StatusPill(text = disciplineMode.shortLabel, accent = modeColor)
+                    }
                     StatusPill(text = rank, accent = palette.tealPrimary)
                     StatusPill(
-                        text = if (profile != null) "Google Connected" else "Local Only",
+                        text = if (profile != null) "Connected" else "Local",
                         accent = if (profile != null) palette.emeraldSuccess else palette.blueSecondary,
                         icon = if (profile != null) Icons.Default.CloudDone else null
                     )

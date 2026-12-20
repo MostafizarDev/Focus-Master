@@ -25,8 +25,10 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -579,7 +581,7 @@ fun AiHeadmasterScreen(
                                     CoachStarterCard("ইউটিউবে গান", "খুলে পছন্দের গান চালান", "আমার ইউটিউব ওপেন করে একটি সুন্দর রিল্যাক্সিং বাংলা গান চালাও।"),
                                     CoachStarterCard("অ্যালার্ম সেট", "দ্রুত সকালের অ্যালার্ম দিন", "আগামীকাল সকাল ৬:৩০ এ পড়াশোনার জন্য অ্যালার্ম সেট করো।"),
                                     CoachStarterCard("ম্যাপস ও কল", "জায়গা খুঁজুন বা ডায়াল করুন", "গুগল ম্যাপে আমার কাছের ফার্মেসি খুঁজে দাও।"),
-                                    CoachStarterCard("মেসেজ লিখুন", "WhatsApp/SMS বা স্ক্রিনশট পড়ুন", "অফিসের বসকে আজকের কাজের অগ্রগতি জানিয়ে একটি সুন্দর সংক্ষিপ্ত মেসেজ লিখে দাও।")
+                                    CoachStarterCard("মেসেজ লিখুন", "WhatsApp/SMS ও ছবি পড়ুন", "অফিসের বসকে আজকের কাজের অগ্রগতি জানিয়ে একটি সুন্দর সংক্ষিপ্ত মেসেজ লিখে দাও।")
                                 )
                                 CoachLanguage.BILINGUAL -> listOf(
                                     CoachStarterCard("Play YouTube", "Open kore song play koro", "Amar YouTube open kore ekta valo relaxing Bangla song play koro."),
@@ -631,7 +633,9 @@ fun AiHeadmasterScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                         for (rowIdx in 0..1) {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(IntrinsicSize.Max),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 for (colIdx in 0..1) {
@@ -642,6 +646,7 @@ fun AiHeadmasterScreen(
                                         onClick = { onSendMessage(card.prompt, autoSpeakEnabled) },
                                         modifier = Modifier
                                             .weight(1f)
+                                            .fillMaxHeight()
                                             .testTag("coach_starter_card_$i")
                                     ) {
                                         CompactIconBadge(icon = icons[i], accent = accents[i], sizeDp = 32, iconSizeDp = 17)
@@ -650,13 +655,15 @@ fun AiHeadmasterScreen(
                                             style = MaterialTheme.typography.titleSmall,
                                             fontWeight = FontWeight.Bold,
                                             color = palette.textPrimary,
-                                            maxLines = 1
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
                                             text = card.subtitle,
                                             style = MaterialTheme.typography.labelSmall,
                                             color = palette.textSecondary,
-                                            maxLines = 2
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
