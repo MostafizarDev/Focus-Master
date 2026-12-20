@@ -16,8 +16,14 @@ import kotlin.math.PI
 import kotlin.math.sin
 import kotlin.random.Random
 
+enum class FocusSoundMode(val label: String) {
+    RAIN("Rain"),
+    WHITE_NOISE("White"),
+    BROWN_NOISE("Deep")
+}
+
 /**
- * Lightweight zero-asset ambient rain / warm brown noise generator for Focus sessions.
+ * Lightweight zero-asset ambient rain / soft white noise / warm brown noise generator for Focus sessions.
  * Safe in headless/Robolectric environments via defensive runCatching guards.
  */
 object FocusAmbientSoundPlayer {
@@ -27,6 +33,19 @@ object FocusAmbientSoundPlayer {
 
     private val _isPlaying = MutableStateFlow(false)
     val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
+
+    private val _soundMode = MutableStateFlow(FocusSoundMode.RAIN)
+    val soundMode: StateFlow<FocusSoundMode> = _soundMode.asStateFlow()
+
+    fun setMode(mode: FocusSoundMode) {
+        _soundMode.value = mode
+    }
+
+    fun cycleMode() {
+        val entries = FocusSoundMode.entries
+        val next = (entries.indexOf(_soundMode.value) + 1) % entries.size
+        _soundMode.value = entries[next]
+    }
 
     fun toggle() {
         if (_isPlaying.value) stop() else start()
@@ -74,19 +93,33 @@ object FocusAmbientSoundPlayer {
                 val rng = Random(System.currentTimeMillis())
 
                 while (isActive && _isPlaying.value) {
+                    val mode = _soundMode.value
                     for (i in pcm.indices) {
                         val white = rng.nextDouble(-1.0, 1.0)
-                        // Leaky integrator -> warm brown noise (soft rain base)
-                        brown = (brown + 0.025 * white).coerceIn(-1.0, 1.0)
-                        brown *= 0.992
-                        // Gentle slow swell to mimic natural rainfall cadence
-                        phase += (2.0 * PI * 0.14) / sampleRate
-                        if (phase > 2.0 * PI) phase -= 2.0 * PI
-                        val rainSwell = 0.72 + 0.28 * sin(phase)
-                        val mixed = brown * 0.85 + white * 0.035
-                        smooth = smooth * 0.78 + mixed * 0.22
+                        val sampleDouble = when (mode) {
+                            FocusSoundMode.RAIN -> {
+                                brown = (brown + 0.025 * white).coerceIn(-1.0, 1.0) * 0.992
+                                phase += (2.0 * PI * 0.14) / sampleRate
+                                if (phase > 2.0 * PI) phase -= 2.0 * PI
+                                val swell = 0.72 + 0.28 * sin(phase)
+                                val mixed = brown * 0.85 + white * 0.04
+                                smooth = smooth * 0.78 + mixed * 0.22
+                                smooth * swell * 9500.0
+                            }
+                            FocusSoundMode.WHITE_NOISE -> {
+                                // Gentle low-pass filtered white noise (non-harsh)
+                                smooth = smooth * 0.52 + white * 0.48
+                                smooth * 4200.0
+                            }
+                            FocusSoundMode.BROWN_NOISE -> {
+                                // Deep warm steady rumble
+                                brown = (brown + 0.02 * white).coerceIn(-1.0, 1.0) * 0.995
+                                smooth = smooth * 0.88 + brown * 0.12
+                                smooth * 13500.0
+                            }
+                        }
                         fade = (fade + 0.0004).coerceAtMost(1.0)
-                        val sample = (smooth * rainSwell * fade * 9500.0).toInt().coerceIn(-32767, 32767)
+                        val sample = (sampleDouble * fade).toInt().coerceIn(-32767, 32767)
                         pcm[i] = sample.toShort()
                     }
                     track.write(pcm, 0, pcm.size)

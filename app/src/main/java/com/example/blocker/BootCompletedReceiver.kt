@@ -10,6 +10,7 @@ import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.example.MainActivity
+import com.example.R
 import com.example.data.local.FocusDatabase
 import com.example.data.local.UserSettingsStore
 import com.example.reminders.ReminderScheduler
@@ -67,7 +68,8 @@ class BootCompletedReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val notification = NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(android.R.drawable.ic_dialog_alert)
+            .setSmallIcon(R.drawable.ic_stat_focus_master)
+            .setColor(0xFF10B19F.toInt())
             .setContentTitle("Protection Paused After Reboot")
             .setContentText("Tap to resume Strict Mode app blocking (Android background restriction).")
             .setPriority(NotificationCompat.PRIORITY_HIGH)

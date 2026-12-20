@@ -1,9 +1,15 @@
 package com.example.model
 
-enum class DisciplineMode(val title: String, val subtitle: String) {
-    NORMAL("Normal Mode", "Blocks only your selected distracting apps during Focus Timer & reminders"),
-    STRICT("Mid Mode (Strict)", "Default discipline: blocks selected distracting apps, requires proof & focus unlocks"),
-    DEEP_FOCUS("Hard Mode (Deep Focus)", "Maximum lock on selected distracting apps (no reward unlocks); work/bank apps stay safe")
+enum class DisciplineMode(val title: String, val shortLabel: String, val subtitle: String) {
+    NORMAL("Normal Mode", "Normal", "Blocks only your selected distracting apps during Focus Timer & reminders"),
+    STRICT("Strict Mode", "Strict", "Default discipline: blocks selected distracting apps, requires proof & focus unlocks"),
+    DEEP_FOCUS("Hard Mode (Deep Focus)", "Hard", "Maximum lock on selected distracting apps (no reward unlocks); work/bank apps stay safe"),
+    IRONCLAD("Ironclad Mode (Ultra Hard)", "Ironclad", "Daily limits + multi-step lock with strict reason check; hardest to bypass")
+}
+
+enum class CoachPersonaMode(val label: String, val subtitle: String) {
+    COACH("Coach", "Strict Headmaster for Focus Master tasks, timer & blocker"),
+    ASSISTANT("Assistant", "Outside-app helper: open apps, play YouTube & write messages")
 }
 
 enum class UiLanguage(val label: String, val shortLabel: String) {
@@ -14,10 +20,12 @@ enum class UiLanguage(val label: String, val shortLabel: String) {
 
 enum class AppThemeStyle(val label: String, val accentHex: Long, val bgHex: Long, val isDark: Boolean) {
     MIDNIGHT_COMMANDER("Midnight Commander", 0xFF14B8A6, 0xFF0D1B2A, true),
-    OCEAN_SLATE("Ocean Slate", 0xFF38BDF8, 0xFF0F172A, true),
-    FOREST_NIGHT("Forest Obsidian", 0xFF22C55E, 0xFF0B1914, true),
-    NATURAL_DAYLIGHT("Natural Mist", 0xFF0C7A61, 0xFFF3F6F4, false),
-    WARM_SUNRISE("Warm Sunrise", 0xFFD97706, 0xFFFFFBF5, false)
+    OCEAN_SLATE("Ocean Slate", 0xFF0EA5E9, 0xFF0F172A, true),
+    FOREST_NIGHT("Forest Night", 0xFF10B981, 0xFF0B1F1A, true),
+    AMOLED_NOIR("AMOLED Noir", 0xFF14B8A6, 0xFF06080D, true),
+    NATURAL_DAYLIGHT("Natural Daylight", 0xFF0D9488, 0xFFF2F7F6, false),
+    WARM_SUNRISE("Warm Sunrise", 0xFFD97706, 0xFFFBF8F3, false),
+    LAVENDER_BLOOM("Lavender Bloom", 0xFF5F33E1, 0xFFFAF9FF, false)
 }
 
 enum class CoachLanguage(val label: String, val bcp47Tag: String) {
@@ -84,6 +92,14 @@ enum class VoiceGenderPreference(val label: String) {
     AUTO("System Default"),
     FEMALE("Female (if available)"),
     MALE("Male (if available)")
+}
+
+enum class VoiceProfile(val label: String, val shortLabel: String, val subtitle: String) {
+    AUTO("Auto (by Mode)", "Auto", "Strict Headmaster in Coach, Friendly in Assistant"),
+    STRICT_HEADMASTER("Strict Headmaster", "Headmaster", "Deep, firm, commanding Bangladeshi teacher tone"),
+    WARM_TEACHER("Warm Teacher", "Teacher", "Patient, caring, encouraging mentor voice"),
+    FRIENDLY_ASSISTANT("Friendly Assistant", "Friendly", "Bright, polite, helpful everyday companion"),
+    CALM_MENTOR("Calm Mentor", "Calm", "Steady, gentle, composed focus guide")
 }
 
 enum class RecurrenceType(val label: String) {

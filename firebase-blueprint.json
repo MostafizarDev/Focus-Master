@@ -8,28 +8,48 @@
         "userId": { "type": "string" },
         "localId": { "type": "integer" },
         "title": { "type": "string" },
+        "description": { "type": "string" },
         "category": { "type": "string" },
         "priority": { "type": "string" },
         "status": { "type": "string" },
         "mandatory": { "type": "boolean" },
         "deadlineMillis": { "type": "integer" },
         "estimatedMinutes": { "type": "integer" },
+        "recurrence": { "type": "string" },
+        "requirePhotoProof": { "type": "boolean" },
+        "requireScreenshotProof": { "type": "boolean" },
+        "requireWrittenReport": { "type": "boolean" },
+        "requireFocusSession": { "type": "boolean" },
+        "requireManualConfirm": { "type": "boolean" },
+        "reminderIntervalMinutes": { "type": "integer" },
+        "startTimeMillis": { "type": "integer" },
+        "createdAtMillis": { "type": "integer" },
+        "updatedAtMillis": { "type": "integer" },
+        "completedAtMillis": { "type": "integer" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
-        "userId",
-        "localId",
-        "title",
-        "category",
-        "priority",
-        "status",
-        "mandatory",
-        "deadlineMillis",
-        "estimatedMinutes",
-        "createdAt",
-        "updatedAt"
+        "userId", "localId", "title", "category", "priority",
+        "status", "mandatory", "deadlineMillis", "estimatedMinutes",
+        "createdAt", "updatedAt"
       ]
+    },
+    "SyncedSubtaskDoc": {
+      "title": "SyncedSubtaskDoc",
+      "description": "User-scoped task checklist subtask record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "localId": { "type": "integer" },
+        "taskId": { "type": "integer" },
+        "title": { "type": "string" },
+        "isDone": { "type": "boolean" },
+        "sortOrder": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "localId", "taskId", "title", "isDone", "sortOrder", "createdAt", "updatedAt"]
     },
     "SyncedDailyLogDoc": {
       "title": "SyncedDailyLogDoc",
@@ -48,16 +68,134 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
-        "userId",
-        "dateKey",
-        "completedToday",
-        "failedToComplete",
-        "socialMediaWastedMinutes",
-        "focusedWorkMinutes",
-        "improveTomorrow",
-        "focusScoreSnapshot",
-        "createdAt",
-        "updatedAt"
+        "userId", "dateKey", "completedToday", "failedToComplete",
+        "socialMediaWastedMinutes", "focusedWorkMinutes",
+        "improveTomorrow", "focusScoreSnapshot", "createdAt", "updatedAt"
+      ]
+    },
+    "SyncedScheduleBlockDoc": {
+      "title": "SyncedScheduleBlockDoc",
+      "description": "User-scoped daily routine schedule block.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "localId": { "type": "integer" },
+        "startHour": { "type": "integer" },
+        "startMinute": { "type": "integer" },
+        "endHour": { "type": "integer" },
+        "endMinute": { "type": "integer" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "blockType": { "type": "string" },
+        "isCommitted": { "type": "boolean" },
+        "sortOrder": { "type": "integer" },
+        "alarmEnabled": { "type": "boolean" },
+        "completedDateKey": { "type": "string" },
+        "specificDateKey": { "type": "string" },
+        "daysOfWeekMask": { "type": "integer" },
+        "voiceEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "localId", "startHour", "startMinute", "endHour", "endMinute",
+        "title", "description", "blockType", "isCommitted", "sortOrder",
+        "alarmEnabled", "completedDateKey", "specificDateKey", "daysOfWeekMask",
+        "voiceEnabled", "createdAt", "updatedAt"
+      ]
+    },
+    "SyncedFocusSessionDoc": {
+      "title": "SyncedFocusSessionDoc",
+      "description": "User-scoped focus timer session history entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "localId": { "type": "integer" },
+        "taskId": { "type": "integer" },
+        "taskTitle": { "type": "string" },
+        "plannedMinutes": { "type": "integer" },
+        "actualFocusedSeconds": { "type": "integer" },
+        "breakMinutes": { "type": "integer" },
+        "startedAtMillis": { "type": "integer" },
+        "endedAtMillis": { "type": "integer" },
+        "completed": { "type": "boolean" },
+        "interrupted": { "type": "boolean" },
+        "interruptionReason": { "type": "string" },
+        "rewardGranted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "localId", "taskTitle", "plannedMinutes", "actualFocusedSeconds",
+        "breakMinutes", "startedAtMillis", "completed", "interrupted",
+        "rewardGranted", "createdAt", "updatedAt"
+      ]
+    },
+    "SyncedBlockedAppDoc": {
+      "title": "SyncedBlockedAppDoc",
+      "description": "User-scoped blocked app watchlist entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "packageName": { "type": "string" },
+        "appLabel": { "type": "string" },
+        "categoryLabel": { "type": "string" },
+        "isBlocked": { "type": "boolean" },
+        "qualifiesForRewardUnlock": { "type": "boolean" },
+        "dailyLimitMinutes": { "type": "integer" },
+        "blockCount": { "type": "integer" },
+        "lastBlockedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "packageName", "appLabel", "categoryLabel", "isBlocked",
+        "qualifiesForRewardUnlock", "dailyLimitMinutes", "blockCount",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "SyncedSettingsDoc": {
+      "title": "SyncedSettingsDoc",
+      "description": "User-scoped app preferences snapshot (single document: preferences).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "disciplineMode": { "type": "string" },
+        "uiLanguage": { "type": "string" },
+        "appThemeStyle": { "type": "string" },
+        "coachLanguage": { "type": "string" },
+        "ttsLanguage": { "type": "string" },
+        "blockingLevel": { "type": "string" },
+        "proofSystemMode": { "type": "string" },
+        "ttsEnabled": { "type": "boolean" },
+        "ttsSpeechRate": { "type": "number" },
+        "ttsVolume": { "type": "number" },
+        "ttsGenderPreference": { "type": "string" },
+        "quietHoursEnabled": { "type": "boolean" },
+        "quietHoursStartHour": { "type": "integer" },
+        "quietHoursEndHour": { "type": "integer" },
+        "repeatReminderIntervalMinutes": { "type": "integer" },
+        "dailyFocusGoalMinutes": { "type": "integer" },
+        "blockingScheduleEnabled": { "type": "boolean" },
+        "blockingStartHour": { "type": "integer" },
+        "blockingEndHour": { "type": "integer" },
+        "allowEssentialCommunicationApps": { "type": "boolean" },
+        "autoMorningBriefingEnabled": { "type": "boolean" },
+        "autoSpeakCoachReplies": { "type": "boolean" },
+        "offlineCoachOnly": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "disciplineMode", "uiLanguage", "appThemeStyle",
+        "coachLanguage", "ttsLanguage", "blockingLevel", "proofSystemMode",
+        "ttsEnabled", "ttsSpeechRate", "ttsVolume", "ttsGenderPreference",
+        "quietHoursEnabled", "quietHoursStartHour", "quietHoursEndHour",
+        "repeatReminderIntervalMinutes", "dailyFocusGoalMinutes",
+        "blockingScheduleEnabled", "blockingStartHour", "blockingEndHour",
+        "allowEssentialCommunicationApps", "autoMorningBriefingEnabled",
+        "autoSpeakCoachReplies", "offlineCoachOnly",
+        "createdAt", "updatedAt"
       ]
     }
   },
@@ -66,9 +204,29 @@
       "schema": { "$ref": "#/entities/SyncedTaskDoc" },
       "description": "User-owned task backups"
     },
+    "/users/{userId}/subtasks/{subtaskId}": {
+      "schema": { "$ref": "#/entities/SyncedSubtaskDoc" },
+      "description": "User-owned task subtasks"
+    },
     "/users/{userId}/daily_logs/{dateKey}": {
       "schema": { "$ref": "#/entities/SyncedDailyLogDoc" },
       "description": "User-owned daily progress review logs"
+    },
+    "/users/{userId}/schedule_blocks/{blockId}": {
+      "schema": { "$ref": "#/entities/SyncedScheduleBlockDoc" },
+      "description": "User-owned routine schedule blocks"
+    },
+    "/users/{userId}/focus_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/SyncedFocusSessionDoc" },
+      "description": "User-owned focus timer sessions"
+    },
+    "/users/{userId}/blocked_apps/{appId}": {
+      "schema": { "$ref": "#/entities/SyncedBlockedAppDoc" },
+      "description": "User-owned blocked app watchlist"
+    },
+    "/users/{userId}/settings/{docId}": {
+      "schema": { "$ref": "#/entities/SyncedSettingsDoc" },
+      "description": "User-owned app settings snapshot (preferences)"
     }
   }
 }

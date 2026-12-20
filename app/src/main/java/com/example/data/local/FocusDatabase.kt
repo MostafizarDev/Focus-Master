@@ -9,6 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Database(
     entities = [
@@ -22,9 +23,10 @@ import kotlinx.coroutines.launch
         DailyLogEntity::class,
         DisciplineNotificationEntity::class,
         ScheduleBlockEntity::class,
-        EmergencyOverrideEntity::class
+        EmergencyOverrideEntity::class,
+        CoachMessageEntity::class
     ],
-    version = 2,
+    version = 5,
     exportSchema = false
 )
 abstract class FocusDatabase : RoomDatabase() {
@@ -34,6 +36,15 @@ abstract class FocusDatabase : RoomDatabase() {
     abstract fun appUsageDao(): AppUsageDao
     abstract fun proofAndRewardDao(): ProofAndRewardDao
     abstract fun dailyLogAndScheduleDao(): DailyLogAndScheduleDao
+    abstract fun coachMessageDao(): CoachMessageDao
+
+    suspend fun clearAllUserData() {
+        withContext(Dispatchers.IO) {
+            clearAllTables()
+            dailyLogAndScheduleDao().insertScheduleBlocks(defaultScheduleBlocks())
+            blockedAppDao().insertAllIgnore(defaultWatchlistApps())
+        }
+    }
 
     companion object {
         @Volatile
@@ -46,6 +57,34 @@ abstract class FocusDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE schedule_blocks ADD COLUMN specificDateKey TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE schedule_blocks ADD COLUMN daysOfWeekMask INTEGER NOT NULL DEFAULT 127")
+                db.execSQL("ALTER TABLE schedule_blocks ADD COLUMN voiceEnabled INTEGER NOT NULL DEFAULT 1")
+            }
+        }
+
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS coach_messages (" +
+                        "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "isUser INTEGER NOT NULL, " +
+                        "text TEXT NOT NULL, " +
+                        "isOfflineFallback INTEGER NOT NULL, " +
+                        "actionsJson TEXT NOT NULL, " +
+                        "createdAtMillis INTEGER NOT NULL)"
+                )
+            }
+        }
+
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE coach_messages ADD COLUMN personaMode TEXT NOT NULL DEFAULT 'COACH'")
+            }
+        }
+
         fun getInstance(context: Context): FocusDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -53,7 +92,8 @@ abstract class FocusDatabase : RoomDatabase() {
                     FocusDatabase::class.java,
                     "focus_commander.db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                    .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
                     .addCallback(SeedCallback(context.applicationContext))
                     .build()
                 INSTANCE = instance

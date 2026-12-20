@@ -68,6 +68,11 @@ class FocusTimerService : Service() {
             ACTION_PAUSE -> pauseSession()
             ACTION_RESUME -> resumeSession()
             ACTION_END -> endSession(interrupted = true)
+            ACTION_COMPLETE_BY_TASK -> endSession(
+                interrupted = false,
+                markCompletedIfElapsed = true,
+                reason = "Linked task completed"
+            )
             ACTION_SKIP_BREAK -> finishAndStop()
         }
         return START_NOT_STICKY
@@ -124,7 +129,9 @@ class FocusTimerService : Service() {
                 if (cur.isBreakPhase) {
                     val nextBreak = (cur.breakRemainingSeconds - 1).coerceAtLeast(0)
                     _timerState.value = cur.copy(breakRemainingSeconds = nextBreak)
-                    updateNotification("Break Timer", formatTime(nextBreak))
+                    if (nextBreak % 10 == 0 || nextBreak == 0) {
+                        updateNotification("Break Timer", formatTime(nextBreak))
+                    }
                     if (nextBreak == 0) {
                         finishAndStop()
                         break
@@ -198,7 +205,11 @@ class FocusTimerService : Service() {
         updateNotification("Focus: ${cur.taskTitle}", "${formatTime(cur.remainingSeconds)} remaining")
     }
 
-    private fun endSession(interrupted: Boolean) {
+    private fun endSession(
+        interrupted: Boolean,
+        markCompletedIfElapsed: Boolean = false,
+        reason: String? = null
+    ) {
         val cur = _timerState.value
         val db = FocusDatabase.getInstance(this)
         tickJob?.cancel()
@@ -207,13 +218,14 @@ class FocusTimerService : Service() {
             if (sessionId != null && !cur.isBreakPhase) {
                 val existing = db.focusSessionDao().getById(sessionId)
                 if (existing != null && !existing.completed) {
+                    val markDone = markCompletedIfElapsed && cur.actualFocusedSeconds >= 60L
                     db.focusSessionDao().updateSession(
                         existing.copy(
                             actualFocusedSeconds = cur.actualFocusedSeconds,
                             endedAtMillis = System.currentTimeMillis(),
-                            completed = false,
+                            completed = markDone,
                             interrupted = interrupted,
-                            interruptionReason = if (interrupted) "Ended before timer completion" else null
+                            interruptionReason = reason ?: if (interrupted) "Ended before timer completion" else null
                         )
                     )
                 }
@@ -224,6 +236,7 @@ class FocusTimerService : Service() {
 
     private fun finishAndStop() {
         tickJob?.cancel()
+        FocusAmbientSoundPlayer.stop()
         _timerState.value = FocusTimerSnapshot()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -258,7 +271,8 @@ class FocusTimerService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_menu_recent_history)
+            .setSmallIcon(R.drawable.ic_stat_focus_master)
+            .setColor(0xFF10B19F.toInt())
             .setContentTitle(title)
             .setContentText(body)
             .setOngoing(true)
@@ -284,6 +298,7 @@ class FocusTimerService : Service() {
         const val ACTION_PAUSE = "ACTION_PAUSE"
         const val ACTION_RESUME = "ACTION_RESUME"
         const val ACTION_END = "ACTION_END"
+        const val ACTION_COMPLETE_BY_TASK = "ACTION_COMPLETE_BY_TASK"
         const val ACTION_SKIP_BREAK = "ACTION_SKIP_BREAK"
         const val EXTRA_TASK_ID = "EXTRA_TASK_ID"
         const val EXTRA_TASK_TITLE = "EXTRA_TASK_TITLE"

@@ -15,9 +15,15 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
+import android.text.Editable
+import android.text.InputType
+import android.text.TextWatcher
 import android.util.Log
 import android.util.TypedValue
+import android.view.ActionMode
 import android.view.Gravity
+import android.view.Menu
+import android.view.MenuItem
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
@@ -34,8 +40,10 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.example.MainActivity
 import com.example.R
+import com.example.ai.AiHeadmasterRepository
 import com.example.coach.HeadmasterTtsManager
 import com.example.coach.OfflineHeadmasterBank
+import com.example.data.local.BlockedAppEntity
 import com.example.data.local.EmergencyOverrideEntity
 import com.example.data.local.FocusDatabase
 import com.example.data.local.UserSettings
@@ -48,6 +56,7 @@ import com.example.model.DisciplineMode
 import com.example.model.TaskStatus
 import com.example.model.UiLanguage
 import com.example.reminders.DisciplineWatchdogWorker
+import com.example.reminders.SmartReminderWorker
 import com.example.ui.theme.paletteFor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -70,6 +79,8 @@ class AppMonitorService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var monitorJob: Job? = null
+    private var cacheJob: Job? = null
+    private var overlayCountdownJob: Job? = null
     private var overlayView: View? = null
     private var windowManager: WindowManager? = null
     private var lastBlockedLaunchTime = 0L
@@ -77,6 +88,23 @@ class AppMonitorService : Service() {
     private var activeRewardPkg: String? = null
     private var activeRewardLastTickMs: Long = 0L
     private var activeRewardAccumulatedMs: Long = 0L
+    private var cachedUsageByPkg: Map<String, Int> = emptyMap()
+    private var cachedSocialMinutes: Int = 0
+    private var cachedUsageUpdatedAt: Long = 0L
+    @Volatile private var cachedSettings: UserSettings = UserSettings()
+    @Volatile private var cachedAllApps: List<BlockedAppEntity> = emptyList()
+    @Volatile private var cachedHasPendingMandatory: Boolean = false
+    private var lastPermissionMissingNotif: Boolean = false
+    private val aiRepo by lazy { AiHeadmasterRepository() }
+
+    private sealed interface BlockTrigger {
+        data object None : BlockTrigger
+        data object Standard : BlockTrigger
+        data object Ironclad : BlockTrigger
+        data object AntiTamper : BlockTrigger
+        data class PerAppLimit(val usedMin: Int, val limitMin: Int) : BlockTrigger
+        data class GlobalSocialLimit(val usedMin: Int, val limitMin: Int) : BlockTrigger
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -112,24 +140,64 @@ class AppMonitorService : Service() {
         val rewardEngine = RewardIntegrityEngine(db)
         val ttsManager = HeadmasterTtsManager.getInstance(this)
 
+        cacheJob?.cancel()
+        cacheJob = scope.launch {
+            launch { settingsStore.settingsFlow.collect { cachedSettings = it } }
+            launch { db.blockedAppDao().observeBlockedApps().collect { cachedAllApps = it } }
+            launch {
+                db.taskDao().observeAllTasks().collect { list ->
+                    cachedHasPendingMandatory = list.any { it.isMandatory && it.status != TaskStatus.COMPLETED.name }
+                }
+            }
+        }
+
         monitorJob = scope.launch {
+            cachedSettings = settingsStore.settingsFlow.first()
+            cachedAllApps = db.blockedAppDao().getAllBlockedAppsOnce()
+            cachedHasPendingMandatory = db.taskDao().getAllTasksOnce()
+                .any { it.isMandatory && it.status != TaskStatus.COMPLETED.name }
+
             while (isActive) {
-                val settings = settingsStore.settingsFlow.first()
+                val settings = cachedSettings
                 val hasUsage = EnforcementHealthEvaluator.hasUsageStatsPermission(this@AppMonitorService)
                 val hasOverlay = Settings.canDrawOverlays(this@AppMonitorService)
 
                 if (!hasUsage || !hasOverlay) {
-                    updateNotification(
-                        "Protection Disabled — Permission Missing",
-                        "Grant Usage Access and Overlay permission in Focus Master to restore app blocking."
-                    )
-                    removeOverlay()
+                    if (!lastPermissionMissingNotif) {
+                        lastPermissionMissingNotif = true
+                        updateNotification(
+                            "Protection Disabled — Permission Missing",
+                            "Grant Usage Access and Overlay permission in Focus Master to restore app blocking."
+                        )
+                    }
+                    withContext(Dispatchers.Main) { removeOverlay() }
                     delay(4_000L)
                     continue
+                } else if (lastPermissionMissingNotif) {
+                    lastPermissionMissingNotif = false
+                    updateNotification(
+                        "Strict Discipline Guard Active",
+                        "Monitoring distracting apps against your task and schedule rules."
+                    )
                 }
 
-                val activeBlocked = db.blockedAppDao().getActiveBlockedAppsOnce()
+                val allApps = cachedAllApps
+                val allAppsMap = allApps.associateBy { it.packageName }
+                val activeBlocked = allApps.filter { it.isBlocked }
                 val blockedMap = activeBlocked.associateBy { it.packageName }
+
+                val nowLoop = System.currentTimeMillis()
+                val needsUsageStats = settings.dailySocialLimitMinutes > 0 ||
+                    settings.perAppLimitEnabledPackages.isNotEmpty() ||
+                    IroncladChallengeEngine.isIroncladActive(settings, nowLoop)
+                if (needsUsageStats && nowLoop - cachedUsageUpdatedAt >= 15_000L) {
+                    val usage = UsageStatsHelper.queryTodayAppUsage(this@AppMonitorService, blockedMap.keys)
+                    cachedUsageByPkg = usage.associate { it.packageName to it.foregroundMinutes }
+                    cachedSocialMinutes = usage.filter { it.isSocialOrEntertainment }.sumOf { it.foregroundMinutes }
+                    cachedUsageUpdatedAt = nowLoop
+                    maybeSendQuotaWarning(settings, settingsStore, cachedSocialMinutes)
+                }
+
                 val foregroundPkg = UsageStatsHelper.detectCurrentForegroundPackage(
                     this@AppMonitorService,
                     fallbackPkg = lastObservedForegroundPkg
@@ -137,42 +205,71 @@ class AppMonitorService : Service() {
                 lastObservedForegroundPkg = foregroundPkg
                 val timerActive = FocusTimerService.timerState.value.isRunning
 
-                val shouldEnforceNow = shouldEnforceBlocking(
+                val pendingMandatoryActive = settings.ironcladUntilMandatoryDone && cachedHasPendingMandatory
+                val trigger = evaluateBlockTrigger(
                     settings = settings,
                     foregroundPkg = foregroundPkg,
                     timerActive = timerActive,
-                    blockedPackages = blockedMap.keys
+                    blockedMap = blockedMap,
+                    allAppsMap = allAppsMap,
+                    nowMillis = nowLoop,
+                    hasPendingMandatory = pendingMandatoryActive
                 )
 
-                if (shouldEnforceNow && foregroundPkg != null) {
+                if (trigger !is BlockTrigger.None && foregroundPkg != null) {
                     val isTempOverridden = isOverrideGraceActive(foregroundPkg)
                     if (!isTempOverridden) {
                         val tasks = db.taskDao().getAllTasksOnce()
+                        val hasPendingMandatory = tasks.any { it.isMandatory && it.status != TaskStatus.COMPLETED.name }
+                        val effectiveIronclad = IroncladChallengeEngine.isIroncladActive(settings, nowLoop) ||
+                            (settings.ironcladUntilMandatoryDone && hasPendingMandatory)
+                        val isHardIroncladOverlay = effectiveIronclad ||
+                            trigger is BlockTrigger.PerAppLimit ||
+                            trigger is BlockTrigger.GlobalSocialLimit ||
+                            trigger is BlockTrigger.AntiTamper ||
+                            trigger is BlockTrigger.Ironclad
+
                         val netMinutes = db.proofAndRewardDao().getNetMinutesForDate(DateKeys.today())
                         val unlockState = rewardEngine.evaluateEntertainmentUnlock(tasks, netMinutes, settings)
-                        val blockedItem = blockedMap[foregroundPkg]
-                        val appLabel = blockedItem?.appLabel ?: foregroundPkg
+                        val blockedItem = allAppsMap[foregroundPkg]
+                        val appLabel = when (trigger) {
+                            is BlockTrigger.AntiTamper -> "Device Settings"
+                            else -> blockedItem?.appLabel ?: resolveInstalledLabel(foregroundPkg)
+                        }
 
                         val canSpendReward = !timerActive &&
+                            !isHardIroncladOverlay &&
                             settings.disciplineMode != DisciplineMode.DEEP_FOCUS &&
                             (blockedItem?.qualifiesForRewardUnlock == true) &&
                             unlockState is EntertainmentUnlockState.Unlocked
 
                         if (!canSpendReward) {
                             resetRewardTimer()
-                            val reason = buildBlockReason(timerActive, settings, unlockState)
+                            val reason = buildBlockReason(trigger, timerActive, settings, unlockState)
                             val pendingCount = tasks.count { it.status != TaskStatus.COMPLETED.name }
                             val now = System.currentTimeMillis()
                             if (now - lastBlockedLaunchTime > 4_000L) {
                                 lastBlockedLaunchTime = now
-                                db.blockedAppDao().incrementBlockCount(foregroundPkg, now)
-                                val spoken = OfflineHeadmasterBank.blockingWarning(
-                                    appLabel = appLabel,
-                                    language = settings.ttsLanguage,
-                                    pendingCount = pendingCount,
-                                    totalTaskCount = tasks.size,
-                                    timerActive = timerActive
-                                )
+                                if (blockedItem != null) {
+                                    db.blockedAppDao().incrementBlockCount(foregroundPkg, now)
+                                }
+                                val spoken = when (trigger) {
+                                    is BlockTrigger.PerAppLimit -> OfflineHeadmasterBank.dailyLimitWarning(
+                                        appLabel, trigger.usedMin, trigger.limitMin, settings.ttsLanguage
+                                    )
+                                    is BlockTrigger.GlobalSocialLimit -> OfflineHeadmasterBank.dailyLimitWarning(
+                                        appLabel, trigger.usedMin, trigger.limitMin, settings.ttsLanguage
+                                    )
+                                    is BlockTrigger.Ironclad, is BlockTrigger.AntiTamper ->
+                                        OfflineHeadmasterBank.ironcladBlockingWarning(appLabel, settings.ttsLanguage)
+                                    else -> OfflineHeadmasterBank.blockingWarning(
+                                        appLabel = appLabel,
+                                        language = settings.ttsLanguage,
+                                        pendingCount = pendingCount,
+                                        totalTaskCount = tasks.size,
+                                        timerActive = timerActive
+                                    )
+                                }
                                 ttsManager.speak(spoken, settings)
                             }
                             withContext(Dispatchers.Main) {
@@ -183,6 +280,9 @@ class AppMonitorService : Service() {
                                     pendingCount = pendingCount,
                                     totalTaskCount = tasks.size,
                                     timerActive = timerActive,
+                                    isHardIronclad = isHardIroncladOverlay,
+                                    socialUsedMin = cachedSocialMinutes,
+                                    socialLimitMin = settings.dailySocialLimitMinutes,
                                     settings = settings
                                 )
                             }
@@ -199,15 +299,44 @@ class AppMonitorService : Service() {
                     withContext(Dispatchers.Main) { removeOverlay() }
                 }
 
-                val intervalMs = when (settings.disciplineMode) {
-                    DisciplineMode.DEEP_FOCUS -> 700L
-                    DisciplineMode.STRICT -> 900L
-                    DisciplineMode.NORMAL -> 1_400L
+                val intervalMs = when {
+                    IroncladChallengeEngine.isIroncladActive(settings, nowLoop) -> 600L
+                    settings.disciplineMode == DisciplineMode.DEEP_FOCUS -> 700L
+                    settings.disciplineMode == DisciplineMode.STRICT -> 900L
+                    else -> 1_400L
                 }
                 delay(intervalMs)
             }
         }
     }
+
+    private suspend fun maybeSendQuotaWarning(
+        settings: UserSettings,
+        settingsStore: UserSettingsStore,
+        usedMin: Int
+    ) {
+        val limit = settings.dailySocialLimitMinutes
+        if (limit < 10 || usedMin >= limit) return
+        if (usedMin * 100 < limit * 80) return
+        val today = DateKeys.today()
+        if (settings.lastQuotaWarningDateKey == today) return
+        settingsStore.update { it.copy(lastQuotaWarningDateKey = today) }
+        val left = (limit - usedMin).coerceAtLeast(1)
+        val (title, body) = when (settings.uiLanguage) {
+            UiLanguage.BANGLA ->
+                "সোশ্যাল লিমিটের ৮০% শেষ" to "আজকের $limit মিনিটের মধ্যে $usedMin মিনিট ব্যবহার হয়ে গেছে। আর মাত্র $left মিনিট বাকি!"
+            UiLanguage.BANGLISH ->
+                "Social Limit 80% Shesh" to "Ajker $limit min er moddhe $usedMin min use hoyeche. Ar matro $left min baki!"
+            UiLanguage.ENGLISH ->
+                "80% of Daily Social Limit Used" to "You have used $usedMin of $limit minutes today. Only $left min remaining before lock."
+        }
+        SmartReminderWorker.sendReminderNotification(this, 5301, title, body)
+    }
+
+    private fun resolveInstalledLabel(packageName: String): String = runCatching {
+        val ai = packageManager.getApplicationInfo(packageName, 0)
+        packageManager.getApplicationLabel(ai).toString()
+    }.getOrDefault(packageName)
 
     private fun resetRewardTimer() {
         activeRewardPkg = null
@@ -237,34 +366,82 @@ class AppMonitorService : Service() {
         }
     }
 
-    private fun shouldEnforceBlocking(
+    private fun evaluateBlockTrigger(
         settings: UserSettings,
         foregroundPkg: String?,
         timerActive: Boolean,
-        blockedPackages: Set<String>
-    ): Boolean {
-        if (foregroundPkg == null) return false
-        if (UsageStatsHelper.isEssentialProtectedPackage(this, foregroundPkg)) return false
-        if (UsageStatsHelper.isBankOrFinancialApp(this, foregroundPkg)) return false
-        if (settings.allowEssentialCommunicationApps && UsageStatsHelper.isEssentialCommunicationPackage(foregroundPkg)) {
-            return false
+        blockedMap: Map<String, BlockedAppEntity>,
+        allAppsMap: Map<String, BlockedAppEntity>,
+        nowMillis: Long,
+        hasPendingMandatory: Boolean = false
+    ): BlockTrigger {
+        if (foregroundPkg == null || foregroundPkg == packageName) return BlockTrigger.None
+        val ironcladActive = IroncladChallengeEngine.isIroncladActive(settings, nowMillis) ||
+            (settings.ironcladUntilMandatoryDone && hasPendingMandatory)
+
+        // Anti-tamper guard runs before generic "settings" keyword allowlist, while never locking Focus Master itself.
+        if (ironcladActive && settings.ironcladAntiTamperSettings && IroncladChallengeEngine.isAntiTamperTarget(foregroundPkg)) {
+            return BlockTrigger.AntiTamper
         }
-        // Strict rule: ONLY apps explicitly blocked by the user are restricted.
-        // Productive tools like ChatGPT, Gmail, Docs, etc. are never blocked unless manually blocked.
-        if (!blockedPackages.contains(foregroundPkg)) return false
-        if (timerActive) return true
-        if (settings.disciplineMode == DisciplineMode.DEEP_FOCUS) return true
-        if (!settings.blockingScheduleEnabled) return settings.disciplineMode == DisciplineMode.STRICT
+
+        if (UsageStatsHelper.isEssentialProtectedPackage(this, foregroundPkg)) return BlockTrigger.None
+        if (UsageStatsHelper.isBankOrFinancialApp(this, foregroundPkg)) return BlockTrigger.None
+        if (settings.allowEssentialCommunicationApps && UsageStatsHelper.isEssentialCommunicationPackage(foregroundPkg)) {
+            return BlockTrigger.None
+        }
+
+        // Per-app daily limit check (enforced even during free hours or when app is not permanently blocked)
+        if (foregroundPkg in settings.perAppLimitEnabledPackages) {
+            val limit = allAppsMap[foregroundPkg]?.dailyLimitMinutes ?: 0
+            val used = cachedUsageByPkg[foregroundPkg] ?: 0
+            if (limit > 0 && used >= limit) {
+                return BlockTrigger.PerAppLimit(used, limit)
+            }
+        }
+
+        // Global daily social limit check
+        if (settings.dailySocialLimitMinutes > 0) {
+            val isSocialTarget = foregroundPkg in blockedMap ||
+                UsageStatsHelper.isKnownDistractionPackage(foregroundPkg)
+            if (isSocialTarget && cachedSocialMinutes >= settings.dailySocialLimitMinutes) {
+                return BlockTrigger.GlobalSocialLimit(cachedSocialMinutes, settings.dailySocialLimitMinutes)
+            }
+        }
+
+        // Standard/Strict/Hard/Ironclad block for explicitly selected apps
+        if (foregroundPkg !in blockedMap) return BlockTrigger.None
+        if (ironcladActive) return BlockTrigger.Ironclad
+        if (timerActive) return BlockTrigger.Standard
+        if (settings.disciplineMode == DisciplineMode.DEEP_FOCUS) return BlockTrigger.Standard
+        if (!settings.blockingScheduleEnabled) {
+            return if (settings.disciplineMode == DisciplineMode.STRICT) BlockTrigger.Standard else BlockTrigger.None
+        }
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-        return RewardIntegrityEngine.isHourInWindow(hour, settings.blockingStartHour, settings.blockingEndHour)
+        return if (RewardIntegrityEngine.isHourInWindow(hour, settings.blockingStartHour, settings.blockingEndHour)) {
+            BlockTrigger.Standard
+        } else {
+            BlockTrigger.None
+        }
     }
 
     private fun buildBlockReason(
+        trigger: BlockTrigger,
         timerActive: Boolean,
         settings: UserSettings,
         unlockState: EntertainmentUnlockState
-    ): String {
-        return when {
+    ): String = when (trigger) {
+        is BlockTrigger.PerAppLimit ->
+            "DAILY APP LIMIT REACHED — Used ${trigger.usedMin}m / ${trigger.limitMin}m today. Locked until tomorrow."
+        is BlockTrigger.GlobalSocialLimit ->
+            "DAILY SOCIAL LIMIT REACHED — Total ${trigger.usedMin}m / ${trigger.limitMin}m today. Locked until tomorrow."
+        is BlockTrigger.AntiTamper ->
+            "IRONCLAD ANTI-TAMPER — Device Settings & Package Installer require Ironclad verification while locked."
+        is BlockTrigger.Ironclad -> {
+            val rem = IroncladChallengeEngine.formatRemainingLock(settings.ironcladLockUntilMillis, lang = settings.uiLanguage)
+            if (rem.isNotBlank()) "IRONCLAD LOCK ACTIVE ($rem) — Strictly locked."
+            else "IRONCLAD MODE ACTIVE — Multi-step verification required to override."
+        }
+        else -> when {
             timerActive && settings.disciplineMode == DisciplineMode.DEEP_FOCUS ->
                 "HARD MODE FOCUS ACTIVE — Selected distracting apps stay strictly locked."
             timerActive ->
@@ -283,6 +460,9 @@ class AppMonitorService : Service() {
         pendingCount: Int,
         totalTaskCount: Int,
         timerActive: Boolean,
+        isHardIronclad: Boolean,
+        socialUsedMin: Int,
+        socialLimitMin: Int,
         settings: UserSettings
     ) {
         if (!Settings.canDrawOverlays(this)) return
@@ -349,7 +529,7 @@ class AppMonitorService : Service() {
         }
 
         val badge = TextView(this).apply {
-            text = "FOCUS MASTER • DISCIPLINE GUARD"
+            text = if (isHardIronclad) "FOCUS MASTER • IRONCLAD GUARD" else "FOCUS MASTER • DISCIPLINE GUARD"
             setTextColor(crimsonColor)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             typeface = Typeface.DEFAULT_BOLD
@@ -489,49 +669,125 @@ class AppMonitorService : Service() {
         mainPanel.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(1, dp(10)) })
         mainPanel.addView(homeButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
-        // Embedded Emergency Override Panel (bypasses OEM Background Activity Launch blocks)
+        // Hardened Embedded Emergency Override Panel (works even on OEMs blocking BAL)
+        val lang = settings.uiLanguage
+        val maxDailyCap = if (isHardIronclad) IroncladChallengeEngine.IRONCLAD_DAILY_OVERRIDE_CAP else IroncladChallengeEngine.STANDARD_DAILY_OVERRIDE_CAP
+        val cooldownMs = if (isHardIronclad) IroncladChallengeEngine.IRONCLAD_COOLDOWN_MILLIS else IroncladChallengeEngine.STANDARD_COOLDOWN_MILLIS
+        val waitTotalSec = if (isHardIronclad) IroncladChallengeEngine.IRONCLAD_WAIT_SECONDS else IroncladChallengeEngine.STANDARD_WAIT_SECONDS
+
+        val mathProblems = if (isHardIronclad) IroncladChallengeEngine.generateMathProblems(3) else emptyList()
+        val securityCode = if (isHardIronclad) IroncladChallengeEngine.generateSecurityCode() else ""
+        val requiresPartnerPin = isHardIronclad && IroncladChallengeEngine.hasPartnerPin(settings)
+
+        fun styledInput(hintText: String, numeric: Boolean = false, password: Boolean = false, lines: Int = 1): EditText =
+            EditText(this).apply {
+                hint = hintText
+                setTextColor(textPrimaryColor)
+                setHintTextColor(textSecondaryColor)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                minLines = lines
+                inputType = when {
+                    password -> InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+                    numeric -> InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED
+                    lines > 1 -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                    else -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                }
+                background = GradientDrawable().apply {
+                    setColor(canvasColor)
+                    cornerRadius = dp(10).toFloat()
+                    setStroke(2, outlineColor)
+                }
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+            }
+
         val overrideTitle = TextView(this).apply {
-            text = when (settings.uiLanguage) {
-                UiLanguage.BANGLA -> "জরুরি আনলক (৫ মিনিট)"
-                UiLanguage.BANGLISH -> "Emergency Override (5 Min Unlock)"
-                UiLanguage.ENGLISH -> "Emergency Override (5-Min Unlock)"
+            text = when {
+                isHardIronclad && lang == UiLanguage.BANGLA -> "আয়রনক্ল্যাড জরুরি আনলক (৫ মিনিট)"
+                isHardIronclad -> "Ironclad Emergency Unlock (5 Min)"
+                lang == UiLanguage.BANGLA -> "জরুরি আনলক (৫ মিনিট)"
+                lang == UiLanguage.BANGLISH -> "Emergency Override (5 Min)"
+                else -> "Emergency Override (5-Min Unlock)"
             }
             setTextColor(crimsonColor)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f)
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
-            setPadding(0, 0, 0, dp(8))
+            setPadding(0, 0, 0, dp(6))
         }
 
-        val overrideDesc = TextView(this).apply {
-            text = when (settings.uiLanguage) {
-                UiLanguage.BANGLA -> "সত্যিকারের জরুরি কাজ থাকলে নিচে কারণ লিখুন (কমপক্ষে ৮ অক্ষর)। $appLabel ৫ মিনিটের জন্য আনলক হবে এবং স্থায়ী লগে রেকর্ড হবে।"
-                UiLanguage.BANGLISH -> "Joruri dorkar thakle niche karon likhun (kompokkhe 8 okkhor). $appLabel 5 minute-er jonno khulbe ebong permanent log-e thakbe."
-                UiLanguage.ENGLISH -> "Grants 5 minutes of emergency access to $appLabel. Your reason is permanently recorded in Discipline Audit Logs and reduces Focus Score."
+        val quotaStatusView = TextView(this).apply {
+            text = when (lang) {
+                UiLanguage.BANGLA -> "আজকের সীমা ও অপেক্ষার সময় যাচাই হচ্ছে..."
+                UiLanguage.BANGLISH -> "Ajker limit ar cooldown check hocche..."
+                UiLanguage.ENGLISH -> "Checking daily override quota..."
             }
             setTextColor(textSecondaryColor)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             gravity = Gravity.CENTER
-            setPadding(0, 0, 0, dp(14))
+            setPadding(0, 0, 0, dp(10))
         }
 
-        val reasonInput = EditText(this).apply {
-            hint = when (settings.uiLanguage) {
-                UiLanguage.BANGLA -> "জরুরি কারণ লিখুন (কমপক্ষে ৮ অক্ষর)..."
-                UiLanguage.BANGLISH -> "Joruri karon likhun (8+ okkhor)..."
-                UiLanguage.ENGLISH -> "Enter honest reason (min 8 chars)..."
+        val mathInputs = mathProblems.map { styledInput("Ans", numeric = true) }
+        var previousCodeText = ""
+        val codeInput = if (isHardIronclad) {
+            styledInput(
+                when (lang) {
+                    UiLanguage.BANGLA -> "কোডটি হাতে টাইপ করুন (পেস্ট হবে না)"
+                    UiLanguage.BANGLISH -> "Code ta hate type koro (no paste)"
+                    UiLanguage.ENGLISH -> "Type exact code above (no paste)"
+                }
+            ).apply {
+                isLongClickable = false
+                setTextIsSelectable(false)
+                customSelectionActionModeCallback = object : ActionMode.Callback {
+                    override fun onCreateActionMode(mode: ActionMode?, menu: Menu?) = false
+                    override fun onPrepareActionMode(mode: ActionMode?, menu: Menu?) = false
+                    override fun onActionItemClicked(mode: ActionMode?, item: MenuItem?) = false
+                    override fun onDestroyActionMode(mode: ActionMode?) = Unit
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    customInsertionActionModeCallback = customSelectionActionModeCallback
+                }
+                addTextChangedListener(object : TextWatcher {
+                    override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                    override fun afterTextChanged(s: Editable?) {
+                        val cur = s?.toString().orEmpty()
+                        if (cur.length - previousCodeText.length > 1) {
+                            removeTextChangedListener(this)
+                            setText(previousCodeText)
+                            setSelection(previousCodeText.length)
+                            addTextChangedListener(this)
+                        } else {
+                            previousCodeText = cur
+                        }
+                    }
+                })
             }
-            setTextColor(textPrimaryColor)
-            setHintTextColor(textSecondaryColor)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            minLines = 2
-            background = GradientDrawable().apply {
-                setColor(canvasColor)
-                cornerRadius = dp(12).toFloat()
-                setStroke(2, outlineColor)
-            }
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-        }
+        } else null
+
+        val partnerPinInput = if (requiresPartnerPin) {
+            styledInput(
+                when (lang) {
+                    UiLanguage.BANGLA -> "পার্টনার পিন দিন"
+                    UiLanguage.BANGLISH -> "Partner PIN dao"
+                    UiLanguage.ENGLISH -> "Accountability Partner PIN"
+                },
+                password = true
+            )
+        } else null
+
+        val reasonInput = styledInput(
+            hintText = when {
+                isHardIronclad && lang == UiLanguage.BANGLA -> "আসল জরুরি কারণ লিখুন (কমপক্ষে ৩৫ অক্ষর, ৬ শব্দ)..."
+                isHardIronclad && lang == UiLanguage.BANGLISH -> "Asol joruri karon likho (35+ okkhor, 6 shobdo)..."
+                isHardIronclad -> "Write genuine urgent reason (min 35 chars, 6+ words)..."
+                lang == UiLanguage.BANGLA -> "জরুরি কারণ লিখুন (কমপক্ষে ১০ অক্ষর, ২ শব্দ)..."
+                lang == UiLanguage.BANGLISH -> "Joruri karon likho (10+ okkhor, 2 shobdo)..."
+                else -> "Enter honest reason (min 10 chars, 2+ words)..."
+            },
+            lines = 3
+        )
 
         val errorNotice = TextView(this).apply {
             setTextColor(crimsonColor)
@@ -540,12 +796,20 @@ class AppMonitorService : Service() {
             setPadding(0, dp(6), 0, dp(6))
         }
 
+        val readyBtnLabel = when (lang) {
+            UiLanguage.BANGLA -> "যাচাই করে ৫ মিনিট আনলক"
+            UiLanguage.BANGLISH -> "Verify Kore 5 Min Unlock"
+            UiLanguage.ENGLISH -> "Verify & Unlock 5 Min"
+        }
+
+        var isBlockedByCapOrCooldown = true
+        var lastOverrideReasonText: String? = null
+        var isVerifying = false
+
         val confirmOverrideBtn = Button(this).apply {
-            text = when (settings.uiLanguage) {
-                UiLanguage.BANGLA -> "লগ করে ৫ মিনিট আনলক করুন"
-                UiLanguage.BANGLISH -> "Log Kore 5 Min Unlock Korun"
-                UiLanguage.ENGLISH -> "Confirm 5-Min Emergency Unlock"
-            }
+            text = "Wait ${waitTotalSec}s..."
+            isEnabled = false
+            alpha = 0.55f
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
             background = GradientDrawable().apply {
@@ -553,38 +817,134 @@ class AppMonitorService : Service() {
                 cornerRadius = dp(12).toFloat()
             }
             setPadding(dp(16), dp(14), dp(16), dp(14))
-            setOnClickListener {
-                val input = reasonInput.text?.toString()?.trim().orEmpty()
-                if (input.length < 8) {
-                    errorNotice.text = when (settings.uiLanguage) {
-                        UiLanguage.BANGLA -> "কমপক্ষে ৮ অক্ষরের পরিষ্কার কারণ লিখুন।"
-                        UiLanguage.BANGLISH -> "Kompokkhe 8 okkhor-er karon likhun."
-                        UiLanguage.ENGLISH -> "Please write an honest reason (at least 8 characters)."
+        }
+
+        confirmOverrideBtn.setOnClickListener {
+            if (isVerifying || isBlockedByCapOrCooldown) return@setOnClickListener
+            val input = reasonInput.text?.toString()?.trim().orEmpty()
+            if (isHardIronclad) {
+                val mathOk = mathProblems.indices.all { idx ->
+                    mathInputs[idx].text?.toString()?.trim()?.toIntOrNull() == mathProblems[idx].answer
+                }
+                if (!mathOk) {
+                    errorNotice.text = when (lang) {
+                        UiLanguage.BANGLA -> "সবগুলো অঙ্কের উত্তর ঠিক দিন।"
+                        UiLanguage.BANGLISH -> "Sob math answer thik kore dao."
+                        UiLanguage.ENGLISH -> "Please solve all 3 math problems correctly."
                     }
                     errorNotice.visibility = View.VISIBLE
-                } else {
-                    grantTemporaryOverride(packageName, 5)
-                    scope.launch {
-                        FocusDatabase.getInstance(this@AppMonitorService)
-                            .proofAndRewardDao()
-                            .insertEmergencyOverride(
-                                EmergencyOverrideEntity(
-                                    targetPackageName = packageName,
-                                    targetAppLabel = appLabel,
-                                    reason = input,
-                                    grantedMinutes = 5
-                                )
-                            )
+                    return@setOnClickListener
+                }
+                val typedCode = IroncladChallengeEngine.normalizeCode(codeInput?.text?.toString().orEmpty())
+                if (typedCode != securityCode) {
+                    errorNotice.text = when (lang) {
+                        UiLanguage.BANGLA -> "সিকিউরিটি কোড হুবহু মেলেনি।"
+                        UiLanguage.BANGLISH -> "Security code ta hubohu mele ni."
+                        UiLanguage.ENGLISH -> "Security code does not match exactly."
                     }
+                    errorNotice.visibility = View.VISIBLE
+                    return@setOnClickListener
+                }
+                val strictCheck = IroncladChallengeEngine.validateStrictReason(input, lastOverrideReasonText, lang)
+                if (!strictCheck.isValid) {
+                    errorNotice.text = strictCheck.errorMessage
+                    errorNotice.visibility = View.VISIBLE
+                    return@setOnClickListener
+                }
+                if (requiresPartnerPin) {
+                    val pin = partnerPinInput?.text?.toString()?.trim().orEmpty()
+                    if (!IroncladChallengeEngine.verifyPartnerPin(pin, settings.partnerPinSalt, settings.partnerPinHash)) {
+                        errorNotice.text = when (lang) {
+                            UiLanguage.BANGLA -> "পার্টনার পিন ভুল হয়েছে।"
+                            UiLanguage.BANGLISH -> "Partner PIN bhul hoyeche."
+                            UiLanguage.ENGLISH -> "Incorrect Accountability Partner PIN."
+                        }
+                        errorNotice.visibility = View.VISIBLE
+                        return@setOnClickListener
+                    }
+                }
+            } else if (!BlockedInterstitialActivity.isValidOverrideReason(input)) {
+                errorNotice.text = when (lang) {
+                    UiLanguage.BANGLA -> "কমপক্ষে ১০ অক্ষর ও ২ শব্দের পরিষ্কার কারণ লিখুন।"
+                    UiLanguage.BANGLISH -> "Kompokkhe 10 okkhor o 2 shobder karon likho."
+                    UiLanguage.ENGLISH -> "Enter a meaningful reason (min 10 chars, 2+ words)."
+                }
+                errorNotice.visibility = View.VISIBLE
+                return@setOnClickListener
+            }
+
+            isVerifying = true
+            confirmOverrideBtn.isEnabled = false
+            confirmOverrideBtn.text = when (lang) {
+                UiLanguage.BANGLA -> "যাচাই হচ্ছে..."
+                UiLanguage.BANGLISH -> "Check hocche..."
+                UiLanguage.ENGLISH -> "Verifying..."
+            }
+            errorNotice.visibility = View.GONE
+
+            scope.launch {
+                val dao = FocusDatabase.getInstance(this@AppMonitorService).proofAndRewardDao()
+                val startOfDay = Calendar.getInstance().apply {
+                    set(Calendar.HOUR_OF_DAY, 0)
+                    set(Calendar.MINUTE, 0)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }.timeInMillis
+                val countToday = dao.countOverridesSince(startOfDay)
+                val lastTs = dao.getLastOverrideOnce()?.createdAtMillis ?: 0L
+                val stillCooling = System.currentTimeMillis() - lastTs < cooldownMs
+                if (countToday >= maxDailyCap || stillCooling) {
+                    withContext(Dispatchers.Main) {
+                        isVerifying = false
+                        isBlockedByCapOrCooldown = true
+                        confirmOverrideBtn.text = "Limit / Cooldown Active"
+                        errorNotice.text = "Daily override limit or cooldown is active."
+                        errorNotice.visibility = View.VISIBLE
+                    }
+                    return@launch
+                }
+
+                if (isHardIronclad && !settings.offlineCoachOnly) {
+                    val verdict = aiRepo.evaluateOverrideReason(
+                        appLabel = appLabel,
+                        reason = input,
+                        pendingTasksCount = pendingCount,
+                        socialUsedMin = socialUsedMin,
+                        limitMin = socialLimitMin,
+                        language = settings.coachLanguage
+                    ).getOrNull()
+                    if (verdict != null && !verdict.approved) {
+                        withContext(Dispatchers.Main) {
+                            isVerifying = false
+                            confirmOverrideBtn.isEnabled = true
+                            confirmOverrideBtn.alpha = 1f
+                            confirmOverrideBtn.text = readyBtnLabel
+                            errorNotice.text = "AI Coach: ${verdict.feedback}"
+                            errorNotice.visibility = View.VISIBLE
+                        }
+                        return@launch
+                    }
+                }
+
+                dao.insertEmergencyOverride(
+                    EmergencyOverrideEntity(
+                        targetPackageName = packageName,
+                        targetAppLabel = appLabel,
+                        reason = input,
+                        grantedMinutes = 5
+                    )
+                )
+                grantTemporaryOverride(packageName, 5)
+                withContext(Dispatchers.Main) {
                     removeOverlay()
                 }
             }
         }
 
         val backOverrideBtn = Button(this).apply {
-            text = when (settings.uiLanguage) {
+            text = when (lang) {
                 UiLanguage.BANGLA -> "পেছনে যান"
-                UiLanguage.BANGLISH -> "Back Korun"
+                UiLanguage.BANGLISH -> "Back Koro"
                 UiLanguage.ENGLISH -> "Back"
             }
             setTextColor(textSecondaryColor)
@@ -595,15 +955,125 @@ class AppMonitorService : Service() {
             }
             setPadding(dp(16), dp(10), dp(16), dp(10))
             setOnClickListener {
+                overlayCountdownJob?.cancel()
                 errorNotice.visibility = View.GONE
                 overridePanel.visibility = View.GONE
                 mainPanel.visibility = View.VISIBLE
             }
         }
 
+        // Start quota check & countdown ONLY when user enters the override panel
+        overrideButton.setOnClickListener {
+            mainPanel.visibility = View.GONE
+            overridePanel.visibility = View.VISIBLE
+            overlayCountdownJob?.cancel()
+            overlayCountdownJob = scope.launch {
+                val dao = FocusDatabase.getInstance(this@AppMonitorService).proofAndRewardDao()
+                val startOfDay = Calendar.getInstance().apply {
+                    set(Calendar.HOUR_OF_DAY, 0)
+                    set(Calendar.MINUTE, 0)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }.timeInMillis
+                val countToday = dao.countOverridesSince(startOfDay)
+                val lastEntry = dao.getLastOverrideOnce()
+                lastOverrideReasonText = lastEntry?.reason
+                val lastTs = lastEntry?.createdAtMillis ?: 0L
+                val remainingToday = (maxDailyCap - countToday).coerceAtLeast(0)
+                var waitLeft = waitTotalSec
+
+                while (isActive) {
+                    val elapsed = if (lastTs > 0L) System.currentTimeMillis() - lastTs else cooldownMs
+                    val cooldownLeftSec = if (elapsed < cooldownMs) ((cooldownMs - elapsed) / 1000L).toInt() + 1 else 0
+                    val capHit = remainingToday <= 0
+                    val cooling = cooldownLeftSec > 0
+                    withContext(Dispatchers.Main) {
+                        quotaStatusView.text = when {
+                            capHit -> "Daily override cap reached (0/$maxDailyCap left today)."
+                            cooling -> "Cooldown active: ~${(cooldownLeftSec + 59) / 60}m left ($remainingToday/$maxDailyCap left today)."
+                            else -> "$remainingToday/$maxDailyCap overrides left today • Wait: ${waitLeft}s"
+                        }
+                        if (!isVerifying) {
+                            when {
+                                capHit -> {
+                                    isBlockedByCapOrCooldown = true
+                                    confirmOverrideBtn.isEnabled = false
+                                    confirmOverrideBtn.alpha = 0.45f
+                                    confirmOverrideBtn.text = "Daily Limit Reached"
+                                }
+                                cooling -> {
+                                    isBlockedByCapOrCooldown = true
+                                    confirmOverrideBtn.isEnabled = false
+                                    confirmOverrideBtn.alpha = 0.45f
+                                    confirmOverrideBtn.text = "Cooldown (${(cooldownLeftSec + 59) / 60}m)"
+                                }
+                                waitLeft > 0 -> {
+                                    isBlockedByCapOrCooldown = false
+                                    confirmOverrideBtn.isEnabled = false
+                                    confirmOverrideBtn.alpha = 0.55f
+                                    confirmOverrideBtn.text = "Wait ${waitLeft}s..."
+                                }
+                                else -> {
+                                    isBlockedByCapOrCooldown = false
+                                    confirmOverrideBtn.isEnabled = true
+                                    confirmOverrideBtn.alpha = 1f
+                                    confirmOverrideBtn.text = readyBtnLabel
+                                }
+                            }
+                        }
+                    }
+                    if (capHit || (!cooling && waitLeft == 0)) break
+                    delay(1_000L)
+                    if (!cooling && waitLeft > 0) waitLeft--
+                }
+            }
+        }
+
         overridePanel.addView(overrideTitle)
-        overridePanel.addView(overrideDesc)
+        overridePanel.addView(quotaStatusView)
+        if (isHardIronclad) {
+            mathProblems.forEachIndexed { idx, prob ->
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, dp(3), 0, dp(3))
+                }
+                val labelView = TextView(this).apply {
+                    text = prob.prompt
+                    setTextColor(textPrimaryColor)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                    typeface = Typeface.MONOSPACE
+                }
+                row.addView(labelView, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                row.addView(mathInputs[idx], LinearLayout.LayoutParams(dp(96), LinearLayout.LayoutParams.WRAP_CONTENT))
+                overridePanel.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            }
+            val codeBanner = TextView(this).apply {
+                text = securityCode
+                setTextColor(tealColor)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+                typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+                gravity = Gravity.CENTER
+                background = GradientDrawable().apply {
+                    setColor(canvasColor)
+                    cornerRadius = dp(10).toFloat()
+                    setStroke(1, outlineColor)
+                }
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+            }
+            overridePanel.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(1, dp(8)) })
+            overridePanel.addView(codeBanner, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            overridePanel.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(1, dp(6)) })
+            codeInput?.let {
+                overridePanel.addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+                overridePanel.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(1, dp(8)) })
+            }
+        }
         overridePanel.addView(reasonInput, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        partnerPinInput?.let {
+            overridePanel.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(1, dp(8)) })
+            overridePanel.addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        }
         overridePanel.addView(errorNotice)
         overridePanel.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(1, dp(12)) })
         overridePanel.addView(confirmOverrideBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
@@ -651,6 +1121,8 @@ class AppMonitorService : Service() {
     }
 
     private fun removeOverlay() {
+        overlayCountdownJob?.cancel()
+        overlayCountdownJob = null
         val current = overlayView ?: return
         runCatching { windowManager?.removeViewImmediate(current) }
         overlayView = null
@@ -682,7 +1154,8 @@ class AppMonitorService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_lock_lock)
+            .setSmallIcon(R.drawable.ic_stat_focus_master)
+            .setColor(0xFF10B19F.toInt())
             .setContentTitle(title)
             .setContentText(body)
             .setOngoing(true)
@@ -697,6 +1170,7 @@ class AppMonitorService : Service() {
 
     private fun stopMonitoringAndSelf() {
         monitorJob?.cancel()
+        cacheJob?.cancel()
         removeOverlay()
         _isRunning.value = false
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -714,6 +1188,7 @@ class AppMonitorService : Service() {
 
     override fun onDestroy() {
         monitorJob?.cancel()
+        cacheJob?.cancel()
         removeOverlay()
         _isRunning.value = false
         scope.cancel()

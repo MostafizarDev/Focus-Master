@@ -4,10 +4,12 @@ import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,23 +24,24 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.HourglassTop
-import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.LaptopMac
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.TaskAlt
-import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material.icons.filled.Work
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -50,9 +53,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -65,6 +70,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.local.SubtaskEntity
@@ -72,12 +78,14 @@ import com.example.data.local.TaskEntity
 import com.example.model.TaskCategory
 import com.example.model.TaskPriority
 import com.example.model.TaskStatus
+import com.example.model.UiLanguage
 import com.example.ui.components.CommandGlassCard
 import com.example.ui.components.CommandPrimaryButton
 import com.example.ui.components.CommandTonalButton
 import com.example.ui.components.CompactIconBadge
+import com.example.ui.components.CompactSearchField
+import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.FixedScreenHeader
-import com.example.ui.components.IconTagChip
 import com.example.ui.components.PinnedBottomActionDock
 import com.example.ui.components.StatusPill
 import com.example.ui.i18n.LocalAppStrings
@@ -86,6 +94,21 @@ import com.example.viewmodel.MainUiState
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+private fun taskCategoryIcon(categoryName: String, isDone: Boolean): ImageVector {
+    if (isDone) return Icons.Default.CheckCircle
+    return when (categoryName) {
+        TaskCategory.OFFICE_WORK.name -> Icons.Default.Work
+        TaskCategory.FREELANCING.name -> Icons.Default.LaptopMac
+        TaskCategory.ENGLISH_LEARNING.name -> Icons.Default.MenuBook
+        TaskCategory.WEBSITE_DEVELOPMENT.name -> Icons.Default.LaptopMac
+        TaskCategory.SKILL_DEVELOPMENT.name -> Icons.Default.AutoAwesome
+        TaskCategory.PERSONAL_DEVELOPMENT.name -> Icons.Default.TaskAlt
+        TaskCategory.FAMILY.name -> Icons.Default.Home
+        TaskCategory.HEALTH.name -> Icons.Default.FitnessCenter
+        else -> Icons.Default.TaskAlt
+    }
+}
 
 @Composable
 fun TasksScreen(
@@ -107,7 +130,8 @@ fun TasksScreen(
         requireWritten: Boolean,
         requireFocusSession: Boolean,
         requireManualConfirm: Boolean,
-        reminderIntervalMinutes: Int
+        reminderIntervalMinutes: Int,
+        initialSubtasks: List<String>
     ) -> Unit,
     onDeleteTask: (Long) -> Unit,
     onUpdateStatus: (TaskEntity, TaskStatus) -> Unit,
@@ -120,26 +144,29 @@ fun TasksScreen(
 ) {
     val palette = LocalFocusPalette.current
     val strings = LocalAppStrings.current
-    var selectedCategory by remember { mutableStateOf<TaskCategory?>(null) }
-    var showIncompleteOnly by remember { mutableStateOf(false) }
+    val lang = state.settings.uiLanguage
     var searchQuery by remember { mutableStateOf("") }
     var editingTask by remember { mutableStateOf<TaskEntity?>(null) }
     var showCreateEditor by remember { mutableStateOf(false) }
     var expandedTaskId by remember { mutableStateOf<Long?>(null) }
-
-    val filteredTasks = remember(state.tasks, selectedCategory, showIncompleteOnly, searchQuery) {
-        state.tasks.filter { task ->
-            val catOk = selectedCategory == null || task.category == selectedCategory!!.name
-            val statusOk = !showIncompleteOnly || task.status != TaskStatus.COMPLETED.name
-            val searchOk = searchQuery.isBlank() ||
-                task.title.contains(searchQuery, ignoreCase = true) ||
-                task.description.contains(searchQuery, ignoreCase = true)
-            catOk && statusOk && searchOk
-        }
-    }
+    var taskPendingDelete by remember { mutableStateOf<TaskEntity?>(null) }
+    var filterTab by remember { mutableIntStateOf(0) } // 0=All, 1=Pending, 2=Done
 
     val pendingCount = state.tasks.count { it.status != TaskStatus.COMPLETED.name }
     val doneCount = state.tasks.count { it.status == TaskStatus.COMPLETED.name }
+    val displayedTasks = remember(state.tasks, filterTab, searchQuery) {
+        state.tasks.filter { task ->
+            val tabOk = when (filterTab) {
+                1 -> task.status != TaskStatus.COMPLETED.name
+                2 -> task.status == TaskStatus.COMPLETED.name
+                else -> true
+            }
+            val searchOk = searchQuery.isBlank() ||
+                task.title.contains(searchQuery, ignoreCase = true) ||
+                task.description.contains(searchQuery, ignoreCase = true)
+            tabOk && searchOk
+        }
+    }
 
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -149,35 +176,12 @@ fun TasksScreen(
             title = strings.myTasksTitle,
             leadingIcon = Icons.Default.Checklist,
             titleBlockBox = true,
-            trailing = {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    IconTagChip(
-                        icon = Icons.Default.HourglassTop,
-                        label = "$pendingCount",
-                        accent = palette.amberWarning
-                    )
-                    IconTagChip(
-                        icon = Icons.Default.CheckCircle,
-                        label = "$doneCount",
-                        accent = palette.emeraldSuccess
-                    )
-                    FilterChip(
-                        selected = showIncompleteOnly,
-                        onClick = { showIncompleteOnly = !showIncompleteOnly },
-                        label = { Text(if (showIncompleteOnly) strings.pendingLabel else strings.allFilterLabel) }
-                    )
-                }
-            },
             bottomContent = {
-                OutlinedTextField(
+                CompactSearchField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    placeholder = { Text(strings.searchTasksHint) },
-                    singleLine = true,
+                    placeholder = strings.searchTasksHint,
+                    testTag = "tasks_search_input",
                     modifier = Modifier.fillMaxWidth()
                 )
                 Row(
@@ -187,17 +191,20 @@ fun TasksScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     FilterChip(
-                        selected = selectedCategory == null,
-                        onClick = { selectedCategory = null },
+                        selected = filterTab == 0,
+                        onClick = { filterTab = 0 },
                         label = { Text("${strings.allFilterLabel} (${state.tasks.size})") }
                     )
-                    TaskCategory.entries.forEach { cat ->
-                        FilterChip(
-                            selected = selectedCategory == cat,
-                            onClick = { selectedCategory = if (selectedCategory == cat) null else cat },
-                            label = { Text(cat.label) }
-                        )
-                    }
+                    FilterChip(
+                        selected = filterTab == 1,
+                        onClick = { filterTab = 1 },
+                        label = { Text("${strings.pendingLabel} ($pendingCount)") }
+                    )
+                    FilterChip(
+                        selected = filterTab == 2,
+                        onClick = { filterTab = 2 },
+                        label = { Text("${strings.doneLabel} ($doneCount)") }
+                    )
                 }
             }
         )
@@ -208,47 +215,52 @@ fun TasksScreen(
                 .widthIn(max = 720.dp)
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = PaddingValues(top = 8.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            item { Spacer(Modifier.height(4.dp)) }
-            if (filteredTasks.isEmpty()) {
+            if (displayedTasks.isEmpty()) {
                 item {
-                    CommandGlassCard(modifier = Modifier.fillMaxWidth()) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            CompactIconBadge(icon = Icons.Default.CheckCircle, accent = palette.tealPrimary, sizeDp = 48, iconSizeDp = 28)
-                            Text(strings.noTasksLabel, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            } else {
-                items(filteredTasks, key = { it.id }) { task ->
-                    SwipeableTaskCard(
-                        task = task,
-                        subtasks = state.subtasksByTask[task.id].orEmpty(),
-                        expanded = expandedTaskId == task.id,
-                        onToggleExpand = {
-                            expandedTaskId = if (expandedTaskId == task.id) null else task.id
+                    EmptyStateCard(
+                        icon = Icons.Default.TaskAlt,
+                        title = strings.noTasksLabel,
+                        subtitle = when (lang) {
+                            UiLanguage.BANGLA -> "নতুন কাজ যোগ করুন অথবা এআই কোচকে বলুন আপনার আজকের টাস্ক সাজিয়ে দিতে।"
+                            UiLanguage.BANGLISH -> "Notun Task add korun ba AI Coach-ke বলুন আপনার আজকের কাজ সাজিয়ে দিতে।"
+                            UiLanguage.ENGLISH -> "Tap below to add a task, or ask your AI Coach to break a goal into timed steps."
                         },
-                        onEdit = {
-                            editingTask = task
+                        accent = palette.tealPrimary,
+                        actionLabel = strings.newTaskBtn,
+                        onAction = {
+                            editingTask = null
                             showCreateEditor = true
-                        },
-                        onDelete = { onDeleteTask(task.id) },
-                        onStatusChange = { status -> onUpdateStatus(task, status) },
-                        onStartFocus = { onStartFocusForTask(task) },
-                        onAddSubtask = { title -> onAddSubtask(task.id, title) },
-                        onToggleSubtask = onToggleSubtask,
-                        onDeleteSubtask = onDeleteSubtask
+                        }
                     )
                 }
+            } else {
+                items(displayedTasks, key = { it.id }) { task ->
+                    Box(modifier = Modifier.animateItem()) {
+                        SwipeableTaskCard(
+                            task = task,
+                            subtasks = state.subtasksByTask[task.id].orEmpty(),
+                            expanded = expandedTaskId == task.id,
+                            onToggleExpand = {
+                                expandedTaskId = if (expandedTaskId == task.id) null else task.id
+                            },
+                            onEdit = {
+                                editingTask = task
+                                showCreateEditor = true
+                            },
+                            onDelete = { taskPendingDelete = task },
+                            onStatusChange = { status -> onUpdateStatus(task, status) },
+                            onStartFocus = { onStartFocusForTask(task) },
+                            onAddSubtask = { title -> onAddSubtask(task.id, title) },
+                            onToggleSubtask = onToggleSubtask,
+                            onDeleteSubtask = onDeleteSubtask
+                        )
+                    }
+                }
             }
-            item { Spacer(Modifier.height(10.dp)) }
         }
-
         PinnedBottomActionDock {
             CommandPrimaryButton(
                 text = strings.newTaskBtn,
@@ -259,7 +271,6 @@ fun TasksScreen(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp)
                     .testTag("add_task_fab")
             )
         }
@@ -269,13 +280,39 @@ fun TasksScreen(
         TaskEditorSheet(
             initial = editingTask,
             onDismiss = { showCreateEditor = false },
-            onSave = { title, desc, cat, prio, deadline, estMin, rec, mand, photo, shot, written, focusReq, confirmReq, remMin ->
+            onSave = { title, desc, cat, prio, deadline, estMin, rec, mand, photo, shot, written, focusReq, confirmReq, remMin, initialSubtasks ->
                 onSaveTask(
                     editingTask?.id,
                     title, desc, cat, prio, deadline, estMin, rec, mand,
-                    photo, shot, written, focusReq, confirmReq, remMin
+                    photo, shot, written, focusReq, confirmReq, remMin, initialSubtasks
                 )
                 showCreateEditor = false
+            }
+        )
+    }
+
+    val pendingDel = taskPendingDelete
+    if (pendingDel != null) {
+        AlertDialog(
+            onDismissRequest = { taskPendingDelete = null },
+            containerColor = palette.card,
+            title = { Text("Delete task?", fontWeight = FontWeight.Bold) },
+            text = { Text("Remove \"${pendingDel.title}\" and its subtasks? You can undo right after deleting.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDeleteTask(pendingDel.id)
+                        taskPendingDelete = null
+                    },
+                    modifier = Modifier.testTag("confirm_delete_task_btn")
+                ) {
+                    Text("Delete", color = palette.crimsonError, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { taskPendingDelete = null }) {
+                    Text("Cancel")
+                }
             }
         )
     }
@@ -355,7 +392,7 @@ private fun SwipeableTaskCard(
                 }
                 SwipeToDismissBoxValue.Settled -> Unit
             }
-            false // Spring back cleanly without removing the card
+            false
         }
     )
 
@@ -375,7 +412,7 @@ private fun SwipeableTaskCard(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(15.dp))
                     .background(bgColor)
                     .padding(horizontal = 20.dp),
                 contentAlignment = align
@@ -427,109 +464,101 @@ private fun TaskCardItem(
     val palette = LocalFocusPalette.current
     val strings = LocalAppStrings.current
     val status = TaskStatus.entries.firstOrNull { it.name == task.status } ?: TaskStatus.PENDING
-    val statusColor = when (status) {
-        TaskStatus.COMPLETED -> palette.emeraldSuccess
-        TaskStatus.OVERDUE -> palette.crimsonError
-        TaskStatus.IN_PROGRESS -> palette.tealPrimary
-        TaskStatus.PAUSED -> palette.amberWarning
-        TaskStatus.PENDING -> palette.blueSecondary
+    val isDone = status == TaskStatus.COMPLETED
+    val priority = TaskPriority.entries.firstOrNull { it.name == task.priority } ?: TaskPriority.MEDIUM
+    val accentColor = when {
+        isDone -> palette.emeraldSuccess
+        priority == TaskPriority.CRITICAL -> palette.crimsonError
+        priority == TaskPriority.HIGH -> palette.amberWarning
+        status == TaskStatus.IN_PROGRESS -> palette.tealPrimary
+        else -> palette.blueSecondary
     }
     val deadlineStr = remember(task.deadlineMillis) {
         SimpleDateFormat("hh:mm a", Locale.US).format(Date(task.deadlineMillis))
     }
     var newSubtaskTitle by remember { mutableStateOf("") }
+    val needsProofPrompt = task.isMandatory || task.requireScreenshotProof || task.requirePhotoProof ||
+        task.requireWrittenReport || task.requireFocusSession || task.requireManualConfirm
 
     CommandGlassCard(
-        borderColor = if (task.isMandatory && status != TaskStatus.COMPLETED) palette.crimsonError.copy(alpha = 0.55f) else statusColor.copy(alpha = 0.28f),
+        borderColor = if (task.isMandatory && !isDone) palette.crimsonError.copy(alpha = 0.5f) else accentColor.copy(alpha = 0.25f),
+        cornerRadius = 15.dp,
+        contentPadding = PaddingValues(12.dp),
+        contentSpacing = 8.dp,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("task_item_card_${task.id}")
     ) {
+        // Clean Top Row: Category/State Icon + Title + Single subtle status/time line + Edit/Delete
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable(onClick = onToggleExpand),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 CompactIconBadge(
-                    icon = if (status == TaskStatus.COMPLETED) Icons.Default.CheckCircle else if (task.isMandatory) Icons.Default.Lock else Icons.Default.Checklist,
-                    accent = if (task.isMandatory && status != TaskStatus.COMPLETED) palette.crimsonError else statusColor,
-                    sizeDp = 36,
-                    iconSizeDp = 19
+                    icon = taskCategoryIcon(task.category, isDone),
+                    accent = accentColor,
+                    sizeDp = 42,
+                    iconSizeDp = 22
                 )
-                Column(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
                         text = task.title,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None,
+                        color = if (isDone) palette.textSecondary else palette.textPrimary
                     )
-                    if (task.description.isNotBlank()) {
+                    // Minimal clean metadata line without badge clutter
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(Icons.Default.Schedule, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(13.dp))
+                        val subSuffix = if (subtasks.isNotEmpty()) {
+                            " • ${subtasks.count { it.isDone }}/${subtasks.size}"
+                        } else {
+                            ""
+                        }
                         Text(
-                            text = task.description,
-                            style = MaterialTheme.typography.bodySmall,
+                            text = "${task.estimatedMinutes}m • $deadlineStr$subSuffix",
+                            style = MaterialTheme.typography.labelMedium,
                             color = palette.textSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        if (task.isMandatory && !isDone) {
+                            StatusPill(text = strings.mandatoryBadge, accent = palette.crimsonError, icon = Icons.Default.Lock)
+                        }
                     }
                 }
             }
             Row {
-                IconButton(onClick = onEdit, modifier = Modifier.size(44.dp)) {
-                    Icon(Icons.Default.Edit, contentDescription = "Edit task", modifier = Modifier.size(18.dp))
+                IconButton(onClick = onEdit) {
+                    Icon(Icons.Default.Edit, contentDescription = "Edit task", tint = palette.textSecondary, modifier = Modifier.size(18.dp))
                 }
-                IconButton(onClick = onDelete, modifier = Modifier.size(44.dp)) {
+                IconButton(onClick = onDelete) {
                     Icon(Icons.Default.Delete, contentDescription = "Delete task", tint = palette.crimsonError, modifier = Modifier.size(18.dp))
                 }
             }
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            StatusPill(text = status.label.uppercase(), accent = statusColor)
-            IconTagChip(icon = Icons.Default.Timer, label = "${task.estimatedMinutes}m", accent = palette.tealPrimary)
-            IconTagChip(icon = Icons.Default.Schedule, label = deadlineStr, accent = palette.textSecondary)
-            if (task.isMandatory) {
-                StatusPill(text = strings.mandatoryBadge, accent = palette.crimsonError, icon = Icons.Default.Lock)
-            }
-        }
-
-        val proofIcons = buildList<Pair<ImageVector, String>> {
-            if (task.requireScreenshotProof) add(Icons.Default.Image to strings.proofItemScreenshot)
-            if (task.requirePhotoProof) add(Icons.Default.PhotoCamera to strings.proofItemPhoto)
-            if (task.requireWrittenReport) add(Icons.Default.Description to strings.proofItemReport)
-            if (task.requireFocusSession) add(Icons.Default.Timer to strings.proofItemFocusSession)
-            if (task.requireManualConfirm) add(Icons.Default.TaskAlt to strings.proofItemManualConfirm)
-        }
-        if (proofIcons.isNotEmpty()) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Icon(Icons.Default.Verified, contentDescription = null, tint = palette.amberWarning, modifier = Modifier.size(15.dp))
-                proofIcons.forEach { (icon, desc) ->
-                    MiniProofIconChip(icon = icon, contentDesc = desc, accent = palette.amberWarning)
-                }
-            }
-        }
-
+        // Clean Primary Actions
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (status != TaskStatus.COMPLETED) {
+            if (!isDone) {
                 CommandPrimaryButton(
                     text = strings.focusBtn,
                     icon = Icons.Default.PlayArrow,
@@ -537,8 +566,8 @@ private fun TaskCardItem(
                     modifier = Modifier.weight(1f)
                 )
                 CommandTonalButton(
-                    text = strings.verifyBtn,
-                    icon = Icons.Default.Verified,
+                    text = if (needsProofPrompt) strings.verifyBtn else strings.taskQuickDoneBtn,
+                    icon = if (needsProofPrompt) Icons.Default.Verified else Icons.Default.CheckCircle,
                     accent = palette.emeraldSuccess,
                     onClick = { onStatusChange(TaskStatus.COMPLETED) },
                     modifier = Modifier
@@ -553,7 +582,7 @@ private fun TaskCardItem(
                     modifier = Modifier.weight(1f)
                 )
             }
-            IconButton(onClick = onToggleExpand, modifier = Modifier.size(48.dp)) {
+            IconButton(onClick = onToggleExpand) {
                 Icon(
                     imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                     contentDescription = "Expand subtasks"
@@ -563,6 +592,13 @@ private fun TaskCardItem(
 
         AnimatedVisibility(visible = expanded) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (task.description.isNotBlank()) {
+                    Text(
+                        text = task.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textSecondary
+                    )
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(TaskStatus.IN_PROGRESS, TaskStatus.PAUSED, TaskStatus.PENDING).forEach { st ->
                         FilterChip(
@@ -580,7 +616,7 @@ private fun TaskCardItem(
                     ) {
                         Checkbox(checked = sub.isDone, onCheckedChange = { onToggleSubtask(sub) })
                         Text(sub.title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                        IconButton(onClick = { onDeleteSubtask(sub.id) }, modifier = Modifier.size(44.dp)) {
+                        IconButton(onClick = { onDeleteSubtask(sub.id) }) {
                             Icon(Icons.Default.Delete, contentDescription = "Delete subtask", modifier = Modifier.size(16.dp))
                         }
                     }
@@ -606,29 +642,5 @@ private fun TaskCardItem(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun MiniProofIconChip(
-    icon: ImageVector,
-    contentDesc: String,
-    accent: Color
-) {
-    val shape = RoundedCornerShape(7.dp)
-    Box(
-        modifier = Modifier
-            .size(26.dp)
-            .clip(shape)
-            .background(accent.copy(alpha = 0.14f))
-            .border(1.dp, accent.copy(alpha = 0.35f), shape),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDesc,
-            tint = accent,
-            modifier = Modifier.size(15.dp)
-        )
     }
 }

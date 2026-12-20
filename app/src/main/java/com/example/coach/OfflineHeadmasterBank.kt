@@ -50,15 +50,41 @@ object OfflineHeadmasterBank {
             }
             CoachLanguage.BILINGUAL -> when {
                 timerActive ->
-                    "এখন Focus Session চলছে, তাই timer শেষ না হওয়া পর্যন্ত $appLabel বন্ধ থাকবে।"
+                    "Ekhon Focus Session cholche bhai! Timer shesh na howa porjonto $appLabel lock thakbe."
                 pendingCount > 0 ->
-                    "আবার $appLabel open করলে? এখনো $pendingCount টা Task বাকি আছে, আগে ওইটা complete করো।"
+                    "Abar $appLabel khulcho? Ekhono $pendingCount ta kaj baki ache, age shegulo sesh koro!"
                 totalTaskCount == 0 ->
-                    "আজ এখনো কোনো Task add করা হয়নি। আগে একটা Task বা Focus Session complete করো।"
+                    "Ajke ekhono kono task add koro ni. Age ekta task ba Focus Session shuru koro!"
                 else ->
-                    "$appLabel এখন lock আছে। তোমার earned reward minutes বা time window দেখে নাও।"
+                    "$appLabel ekhon lock ache. Tomar earned reward minutes ba time window check koro."
             }
         }
+    }
+
+    fun dailyLimitWarning(
+        appLabel: String,
+        usedMin: Int,
+        limitMin: Int,
+        language: CoachLanguage
+    ): String = when (language) {
+        CoachLanguage.BENGALI ->
+            "আজকের সীমা শেষ! $appLabel বা সোশ্যাল মিডিয়ায় তুমি ইতিমধ্যে $usedMin মিনিট ($limitMin মিনিটের মধ্যে) কাটিয়ে ফেলেছ। এখন কাজ শুরু করো।"
+        CoachLanguage.ENGLISH ->
+            "Daily limit reached! You already used $usedMin of $limitMin minutes today. $appLabel is now locked until tomorrow."
+        CoachLanguage.BILINGUAL ->
+            "Ajker limit shesh! Tumi already $usedMin minute ($limitMin min er moddhe) use kore felcho. $appLabel ekhon lock!"
+    }
+
+    fun ironcladBlockingWarning(
+        appLabel: String,
+        language: CoachLanguage
+    ): String = when (language) {
+        CoachLanguage.BENGALI ->
+            "আয়রনক্ল্যাড মোড চালু আছে। $appLabel এখন পুরোপুরি লক। কাজ শেষ না করে ঢোকার চেষ্টা কোরো না।"
+        CoachLanguage.ENGLISH ->
+            "Ironclad Mode is locked in. $appLabel is strictly blocked. Return to your mission."
+        CoachLanguage.BILINGUAL ->
+            "Ironclad Mode cholche! $appLabel ekhon hard lock kora. Kono ojuhat cholbe na, kaje fire jao!"
     }
 
     fun buildOfflineDirective(
@@ -94,14 +120,14 @@ object OfflineHeadmasterBank {
                 append(canonicalEnglishWarnings[(todayFocusMinutes + pending.size) % canonicalEnglishWarnings.size])
             }
             CoachLanguage.BILINGUAL -> buildString {
-                appendLine("আজকের Progress check দেখে নিই।")
-                appendLine("তোমার Focus Score এখন $focusScore, Focus করেছ $todayFocusMinutes মিনিট আর Social apps এ গেছে $socialMinutes মিনিট।")
+                appendLine("Cholo ajker progress ta ek nojore dekhi:")
+                appendLine("Tomar Focus Score ekhon $focusScore. Focus korecho $todayFocusMinutes min ar social app e geche $socialMinutes min.")
                 if (pending.isNotEmpty()) {
-                    appendLine("এখন '$nextTask' Task টা শুরু করো। মোট ${pending.size} টি Task বাকি, যার মধ্যে $mandatoryPending টি Mandatory।")
+                    appendLine("Ekhoni '$nextTask' diye shuru koro. Mot ${pending.size} ta kaj baki, tar moddhe $mandatoryPending ta mandatory.")
                 } else {
-                    appendLine("দারুণ, সব Task শেষ! এখন Portfolio বা English practice এ সময় দাও।")
+                    appendLine("Shabash! Sob task sesh. Ekhon portfolio ba English practice e ektu time dao.")
                 }
-                append("আগে দায়িত্ব শেষ করো, তারপর নিশ্চিন্তে Break নাও।")
+                append("Age kaj sesh koro, tarpor nishchinte break nio.")
             }
         }
     }

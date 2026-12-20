@@ -155,7 +155,10 @@ data class ScheduleBlockEntity(
     val isCommitted: Boolean = true,
     val sortOrder: Int = 0,
     val alarmEnabled: Boolean = true,
-    val completedDateKey: String = ""
+    val completedDateKey: String = "",
+    val specificDateKey: String = "",
+    val daysOfWeekMask: Int = 127,
+    val voiceEnabled: Boolean = true
 )
 
 @Entity(tableName = "emergency_overrides")
@@ -166,4 +169,15 @@ data class EmergencyOverrideEntity(
     val reason: String,
     val grantedMinutes: Int = 5,
     val createdAtMillis: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "coach_messages")
+data class CoachMessageEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val isUser: Boolean,
+    val text: String,
+    val isOfflineFallback: Boolean = false,
+    val actionsJson: String = "",
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    val personaMode: String = "COACH"
 )

@@ -48,11 +48,20 @@ object DeviceOwnerController {
         val admin = adminComponent(context)
         val isOwner = dpm.isDeviceOwnerApp(context.packageName)
         val isAdmin = dpm.isAdminActive(admin)
-        val accountsCount = runCatching { AccountManager.get(context).accounts.size }.getOrDefault(0)
+        val hasAccountsPermission = androidx.core.content.ContextCompat.checkSelfPermission(
+            context,
+            android.Manifest.permission.GET_ACCOUNTS
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val accountsCount = if (hasAccountsPermission) {
+            runCatching { AccountManager.get(context).accounts.size }.getOrDefault(-1)
+        } else {
+            -1
+        }
         val adbCmd = "adb shell dpm set-device-owner ${context.packageName}/${FocusDeviceAdminReceiver::class.java.name}"
 
         val note = when {
             isOwner -> "Device Owner privilege is active. Hard app suspension and Lock Task Mode are available upon confirmation."
+            accountsCount < 0 -> "Android restricts reading device accounts without extra permissions. Before running the ADB command below, manually check Android Settings > Accounts, back up your data, and remove all existing accounts (you can re-add them afterward)."
             accountsCount > 0 -> "Regular APKs cannot obtain Device Owner automatically. To provision via ADB, first back up data, remove the $accountsCount existing device account(s), run the ADB command below, and re-add accounts afterward."
             else -> "No blocking user accounts detected. You may provision Device Owner via ADB with the command below if desired."
         }

@@ -6,7 +6,8 @@ service cloud.firestore {
     }
 
     function isSignedIn() {
-      return request.auth != null;
+      return request.auth != null &&
+             (!('email' in request.auth.token) || request.auth.token.email_verified == true);
     }
 
     function isOwner(userId) {
@@ -25,6 +26,25 @@ service cloud.firestore {
       return resource.data;
     }
 
+    function isValidTaskCategory(c) {
+      return c is string && c in [
+        'OFFICE_WORK', 'FREELANCING', 'ENGLISH_LEARNING', 'WEBSITE_DEVELOPMENT',
+        'SKILL_DEVELOPMENT', 'PERSONAL_DEVELOPMENT', 'FAMILY', 'HEALTH', 'OTHER'
+      ];
+    }
+
+    function isValidTaskPriority(p) {
+      return p is string && p in ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
+    }
+
+    function isValidTaskStatus(s) {
+      return s is string && s in ['PENDING', 'IN_PROGRESS', 'COMPLETED', 'OVERDUE', 'PAUSED'];
+    }
+
+    function isValidRecurrence(r) {
+      return r is string && r in ['NONE', 'DAILY', 'WEEKDAYS', 'WEEKLY'];
+    }
+
     function isValidSyncedTask(data, userId) {
       return data.keys().hasAll([
                'userId', 'localId', 'title', 'category', 'priority',
@@ -34,17 +54,50 @@ service cloud.firestore {
              data.keys().hasOnly([
                'userId', 'localId', 'title', 'category', 'priority',
                'status', 'mandatory', 'deadlineMillis', 'estimatedMinutes',
-               'createdAt', 'updatedAt'
+               'createdAt', 'updatedAt',
+               'description', 'recurrence', 'requirePhotoProof', 'requireScreenshotProof',
+               'requireWrittenReport', 'requireFocusSession', 'requireManualConfirm',
+               'reminderIntervalMinutes', 'createdAtMillis', 'updatedAtMillis',
+               'completedAtMillis', 'startTimeMillis'
              ]) &&
              data.userId is string && data.userId == userId &&
              data.localId is int && data.localId >= 0 &&
              data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
-             data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
-             data.priority is string && data.priority.size() >= 1 && data.priority.size() <= 20 &&
-             data.status is string && data.status in ['PENDING', 'IN_PROGRESS', 'COMPLETED', 'OVERDUE', 'PAUSED'] &&
+             isValidTaskCategory(data.category) &&
+             isValidTaskPriority(data.priority) &&
+             isValidTaskStatus(data.status) &&
              data.mandatory is bool &&
              data.deadlineMillis is int && data.deadlineMillis >= 0 &&
              data.estimatedMinutes is int && data.estimatedMinutes >= 1 && data.estimatedMinutes <= 600 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 2000)) &&
+             (!('recurrence' in data) || isValidRecurrence(data.recurrence)) &&
+             (!('requirePhotoProof' in data) || data.requirePhotoProof is bool) &&
+             (!('requireScreenshotProof' in data) || data.requireScreenshotProof is bool) &&
+             (!('requireWrittenReport' in data) || data.requireWrittenReport is bool) &&
+             (!('requireFocusSession' in data) || data.requireFocusSession is bool) &&
+             (!('requireManualConfirm' in data) || data.requireManualConfirm is bool) &&
+             (!('reminderIntervalMinutes' in data) || (data.reminderIntervalMinutes is int && data.reminderIntervalMinutes >= 5 && data.reminderIntervalMinutes <= 1440)) &&
+             (!('createdAtMillis' in data) || (data.createdAtMillis is int && data.createdAtMillis >= 0)) &&
+             (!('updatedAtMillis' in data) || (data.updatedAtMillis is int && data.updatedAtMillis >= 0)) &&
+             (!('completedAtMillis' in data) || (data.completedAtMillis is int && data.completedAtMillis >= 0)) &&
+             (!('startTimeMillis' in data) || (data.startTimeMillis is int && data.startTimeMillis >= 0)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSubtask(data, userId) {
+      return data.keys().hasAll([
+               'userId', 'localId', 'taskId', 'title', 'isDone', 'sortOrder', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'localId', 'taskId', 'title', 'isDone', 'sortOrder', 'createdAt', 'updatedAt'
+             ]) &&
+             data.userId is string && data.userId == userId &&
+             data.localId is int && data.localId >= 0 &&
+             data.taskId is int && data.taskId >= 0 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.isDone is bool &&
+             data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000 &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
@@ -72,6 +125,155 @@ service cloud.firestore {
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
 
+    function isValidScheduleBlock(data, userId) {
+      return data.keys().hasAll([
+               'userId', 'localId', 'startHour', 'startMinute', 'endHour', 'endMinute',
+               'title', 'description', 'blockType', 'isCommitted', 'sortOrder',
+               'alarmEnabled', 'completedDateKey', 'specificDateKey', 'daysOfWeekMask',
+               'voiceEnabled', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'localId', 'startHour', 'startMinute', 'endHour', 'endMinute',
+               'title', 'description', 'blockType', 'isCommitted', 'sortOrder',
+               'alarmEnabled', 'completedDateKey', 'specificDateKey', 'daysOfWeekMask',
+               'voiceEnabled', 'createdAt', 'updatedAt'
+             ]) &&
+             data.userId is string && data.userId == userId &&
+             data.localId is int && data.localId >= 0 &&
+             data.startHour is int && data.startHour >= 0 && data.startHour <= 23 &&
+             data.startMinute is int && data.startMinute >= 0 && data.startMinute <= 59 &&
+             data.endHour is int && data.endHour >= 0 && data.endHour <= 23 &&
+             data.endMinute is int && data.endMinute >= 0 && data.endMinute <= 59 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.description is string && data.description.size() <= 500 &&
+             data.blockType is string && data.blockType in [
+               'ROUTINE', 'WORK', 'FAMILY', 'PLANNING', 'GROWTH', 'REVIEW', 'REST', 'LEARNING', 'HEALTH'
+             ] &&
+             data.isCommitted is bool &&
+             data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 1000 &&
+             data.alarmEnabled is bool &&
+             data.completedDateKey is string && data.completedDateKey.size() <= 10 &&
+             data.specificDateKey is string && data.specificDateKey.size() <= 10 &&
+             data.daysOfWeekMask is int && data.daysOfWeekMask >= 0 && data.daysOfWeekMask <= 127 &&
+             data.voiceEnabled is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidFocusSession(data, userId) {
+      return data.keys().hasAll([
+               'userId', 'localId', 'taskTitle', 'plannedMinutes', 'actualFocusedSeconds',
+               'breakMinutes', 'startedAtMillis', 'completed', 'interrupted',
+               'rewardGranted', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'localId', 'taskTitle', 'plannedMinutes', 'actualFocusedSeconds',
+               'breakMinutes', 'startedAtMillis', 'completed', 'interrupted',
+               'rewardGranted', 'createdAt', 'updatedAt',
+               'taskId', 'endedAtMillis', 'interruptionReason'
+             ]) &&
+             data.userId is string && data.userId == userId &&
+             data.localId is int && data.localId >= 0 &&
+             data.taskTitle is string && data.taskTitle.size() >= 1 && data.taskTitle.size() <= 160 &&
+             data.plannedMinutes is int && data.plannedMinutes >= 1 && data.plannedMinutes <= 480 &&
+             data.actualFocusedSeconds is int && data.actualFocusedSeconds >= 0 && data.actualFocusedSeconds <= 86400 &&
+             data.breakMinutes is int && data.breakMinutes >= 0 && data.breakMinutes <= 60 &&
+             data.startedAtMillis is int && data.startedAtMillis >= 0 &&
+             data.completed is bool &&
+             data.interrupted is bool &&
+             data.rewardGranted is bool &&
+             (!('taskId' in data) || (data.taskId is int && data.taskId >= 0)) &&
+             (!('endedAtMillis' in data) || (data.endedAtMillis is int && data.endedAtMillis >= 0)) &&
+             (!('interruptionReason' in data) || (data.interruptionReason is string && data.interruptionReason.size() <= 300)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidBlockedApp(data, userId) {
+      return data.keys().hasAll([
+               'userId', 'packageName', 'appLabel', 'categoryLabel', 'isBlocked',
+               'qualifiesForRewardUnlock', 'dailyLimitMinutes', 'blockCount',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'packageName', 'appLabel', 'categoryLabel', 'isBlocked',
+               'qualifiesForRewardUnlock', 'dailyLimitMinutes', 'blockCount',
+               'createdAt', 'updatedAt', 'lastBlockedAtMillis'
+             ]) &&
+             data.userId is string && data.userId == userId &&
+             data.packageName is string && data.packageName.size() >= 1 && data.packageName.size() <= 200 &&
+             data.appLabel is string && data.appLabel.size() >= 1 && data.appLabel.size() <= 120 &&
+             data.categoryLabel is string && data.categoryLabel.size() <= 60 &&
+             data.isBlocked is bool &&
+             data.qualifiesForRewardUnlock is bool &&
+             data.dailyLimitMinutes is int && data.dailyLimitMinutes >= 0 && data.dailyLimitMinutes <= 1440 &&
+             data.blockCount is int && data.blockCount >= 0 &&
+             (!('lastBlockedAtMillis' in data) || (data.lastBlockedAtMillis is int && data.lastBlockedAtMillis >= 0)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSettings(data, userId) {
+      return data.keys().hasAll([
+               'userId', 'disciplineMode', 'uiLanguage', 'appThemeStyle',
+               'coachLanguage', 'ttsLanguage', 'blockingLevel', 'proofSystemMode',
+               'ttsEnabled', 'ttsSpeechRate', 'ttsVolume', 'ttsGenderPreference',
+               'quietHoursEnabled', 'quietHoursStartHour', 'quietHoursEndHour',
+               'repeatReminderIntervalMinutes', 'dailyFocusGoalMinutes',
+               'blockingScheduleEnabled', 'blockingStartHour', 'blockingEndHour',
+               'allowEssentialCommunicationApps', 'autoMorningBriefingEnabled',
+               'autoSpeakCoachReplies', 'offlineCoachOnly',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'disciplineMode', 'uiLanguage', 'appThemeStyle',
+               'coachLanguage', 'ttsLanguage', 'blockingLevel', 'proofSystemMode',
+               'ttsEnabled', 'ttsSpeechRate', 'ttsVolume', 'ttsGenderPreference',
+               'quietHoursEnabled', 'quietHoursStartHour', 'quietHoursEndHour',
+               'repeatReminderIntervalMinutes', 'dailyFocusGoalMinutes',
+               'blockingScheduleEnabled', 'blockingStartHour', 'blockingEndHour',
+               'allowEssentialCommunicationApps', 'autoMorningBriefingEnabled',
+               'autoSpeakCoachReplies', 'offlineCoachOnly',
+               'dailySocialLimitMinutes', 'ironcladAntiTamperSettings',
+               'ironcladUntilMandatoryDone', 'googleDriveAutoBackup',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.userId is string && data.userId == userId &&
+             data.disciplineMode is string && data.disciplineMode in ['NORMAL', 'STRICT', 'DEEP_FOCUS', 'IRONCLAD'] &&
+             data.uiLanguage is string && data.uiLanguage in ['ENGLISH', 'BANGLA', 'BANGLISH'] &&
+             data.appThemeStyle is string && data.appThemeStyle in [
+               'MIDNIGHT_COMMANDER', 'OCEAN_SLATE', 'FOREST_NIGHT',
+               'AMOLED_NOIR', 'NATURAL_DAYLIGHT', 'WARM_SUNRISE',
+               'LAVENDER_BLOOM'
+             ] &&
+             data.coachLanguage is string && data.coachLanguage in ['BENGALI', 'ENGLISH', 'BILINGUAL'] &&
+             data.ttsLanguage is string && data.ttsLanguage in ['BENGALI', 'ENGLISH', 'BILINGUAL'] &&
+             data.blockingLevel is string && data.blockingLevel in ['STANDARD', 'MAXIMUM_SUPPORTED', 'DEVICE_OWNER_ENHANCED'] &&
+             data.proofSystemMode is string && data.proofSystemMode in ['MIXED', 'PHOTO_OR_SCREENSHOT', 'WRITTEN_REPORT', 'FOCUS_SESSION'] &&
+             data.ttsEnabled is bool &&
+             data.ttsSpeechRate is number && data.ttsSpeechRate >= 0.5 && data.ttsSpeechRate <= 2.0 &&
+             data.ttsVolume is number && data.ttsVolume >= 0.0 && data.ttsVolume <= 1.0 &&
+             data.ttsGenderPreference is string && data.ttsGenderPreference in ['AUTO', 'FEMALE', 'MALE'] &&
+             data.quietHoursEnabled is bool &&
+             data.quietHoursStartHour is int && data.quietHoursStartHour >= 0 && data.quietHoursStartHour <= 23 &&
+             data.quietHoursEndHour is int && data.quietHoursEndHour >= 0 && data.quietHoursEndHour <= 23 &&
+             data.repeatReminderIntervalMinutes is int && data.repeatReminderIntervalMinutes >= 5 && data.repeatReminderIntervalMinutes <= 240 &&
+             data.dailyFocusGoalMinutes is int && data.dailyFocusGoalMinutes >= 15 && data.dailyFocusGoalMinutes <= 1440 &&
+             data.blockingScheduleEnabled is bool &&
+             data.blockingStartHour is int && data.blockingStartHour >= 0 && data.blockingStartHour <= 23 &&
+             data.blockingEndHour is int && data.blockingEndHour >= 0 && data.blockingEndHour <= 23 &&
+             data.allowEssentialCommunicationApps is bool &&
+             data.autoMorningBriefingEnabled is bool &&
+             data.autoSpeakCoachReplies is bool &&
+             data.offlineCoachOnly is bool &&
+             (!('dailySocialLimitMinutes' in data) || (data.dailySocialLimitMinutes is int && data.dailySocialLimitMinutes >= 0 && data.dailySocialLimitMinutes <= 1440)) &&
+             (!('ironcladAntiTamperSettings' in data) || data.ironcladAntiTamperSettings is bool) &&
+             (!('ironcladUntilMandatoryDone' in data) || data.ironcladUntilMandatoryDone is bool) &&
+             (!('googleDriveAutoBackup' in data) || data.googleDriveAutoBackup is bool) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
     match /users/{userId}/tasks/{taskId} {
       allow list: if isOwner(userId);
       allow get: if isOwner(userId) && isValidId(taskId);
@@ -83,6 +285,17 @@ service cloud.firestore {
       allow delete: if isOwner(userId) && isValidId(taskId);
     }
 
+    match /users/{userId}/subtasks/{subtaskId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(subtaskId);
+      allow create: if isOwner(userId) && isValidId(subtaskId) && isValidSubtask(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(subtaskId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidSubtask(incoming(), userId);
+      allow delete: if isOwner(userId) && isValidId(subtaskId);
+    }
+
     match /users/{userId}/daily_logs/{dateKey} {
       allow list: if isOwner(userId);
       allow get: if isOwner(userId) && isValidId(dateKey);
@@ -92,6 +305,50 @@ service cloud.firestore {
                        incoming().createdAt == existing().createdAt &&
                        isValidDailyLog(incoming(), userId);
       allow delete: if isOwner(userId) && isValidId(dateKey);
+    }
+
+    match /users/{userId}/schedule_blocks/{blockId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(blockId);
+      allow create: if isOwner(userId) && isValidId(blockId) && isValidScheduleBlock(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(blockId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidScheduleBlock(incoming(), userId);
+      allow delete: if isOwner(userId) && isValidId(blockId);
+    }
+
+    match /users/{userId}/focus_sessions/{sessionId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(sessionId);
+      allow create: if isOwner(userId) && isValidId(sessionId) && isValidFocusSession(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(sessionId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidFocusSession(incoming(), userId);
+      allow delete: if isOwner(userId) && isValidId(sessionId);
+    }
+
+    match /users/{userId}/blocked_apps/{appId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(appId);
+      allow create: if isOwner(userId) && isValidId(appId) && isValidBlockedApp(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(appId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidBlockedApp(incoming(), userId);
+      allow delete: if isOwner(userId) && isValidId(appId);
+    }
+
+    match /users/{userId}/settings/{docId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && docId == 'preferences';
+      allow create: if isOwner(userId) && docId == 'preferences' && isValidSettings(incoming(), userId);
+      allow update: if isOwner(userId) && docId == 'preferences' &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidSettings(incoming(), userId);
+      allow delete: if isOwner(userId) && docId == 'preferences';
     }
   }
 }

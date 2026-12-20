@@ -44,7 +44,7 @@ fun FocusCommanderTheme(
             secondaryContainer = palette.blueContainer,
             onSecondaryContainer = palette.textPrimary,
             tertiary = palette.emeraldSuccess,
-            onTertiary = palette.onPrimaryAccent,
+            onTertiary = Color.White,
             tertiaryContainer = palette.emeraldContainer,
             onTertiaryContainer = palette.emeraldSuccess,
             background = palette.canvas,

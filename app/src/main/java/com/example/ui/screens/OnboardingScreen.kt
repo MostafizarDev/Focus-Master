@@ -27,6 +27,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
@@ -60,6 +62,7 @@ import com.example.data.local.UserSettings
 import com.example.model.AppThemeStyle
 import com.example.model.CoachLanguage
 import com.example.model.UiLanguage
+import com.example.sync.SyncUserProfile
 import com.example.ui.components.CommandGlassCard
 import com.example.ui.components.CommandPrimaryButton
 import com.example.ui.components.CommandTonalButton
@@ -73,6 +76,9 @@ import com.example.ui.theme.paletteFor
 fun OnboardingScreen(
     settings: UserSettings = UserSettings(),
     healthReport: EnforcementHealthReport?,
+    syncUserProfile: SyncUserProfile? = null,
+    isSyncing: Boolean = false,
+    onSignInGoogle: () -> Unit = {},
     onRefreshPermissions: () -> Unit,
     onUpdateSettings: ((UserSettings) -> UserSettings) -> Unit = {},
     onConfirmStrictActivation: () -> Unit
@@ -111,7 +117,7 @@ fun OnboardingScreen(
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.img_natural_focus_banner_1797160570264),
-                        contentDescription = "FOCUS MASTER banner",
+                        contentDescription = "Focus Master banner",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )
@@ -133,15 +139,14 @@ fun OnboardingScreen(
                         ) {
                             Image(
                                 painter = painterResource(id = R.drawable.ic_focus_master_icon_1797180881458),
-                                contentDescription = "FOCUS MASTER Icon",
+                                contentDescription = "Focus Master Icon",
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .size(44.dp)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .border(1.dp, Color.White.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
                             )
                             Text(
-                                text = "FOCUS MASTER",
+                                text = "Focus Master",
                                 style = MaterialTheme.typography.headlineMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White
@@ -187,28 +192,65 @@ fun OnboardingScreen(
                         CompactIconBadge(icon = Icons.Default.Palette, accent = palette.blueSecondary, sizeDp = 32, iconSizeDp = 18)
                         Text(strings.onboardingThemeTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     }
+                    ThemeSelectorGallery(
+                        selectedTheme = settings.appThemeStyle,
+                        onSelectTheme = { theme -> onUpdateSettings { it.copy(appThemeStyle = theme) } },
+                        testTagPrefix = "onboarding_theme"
+                    )
+                }
+
+                // Optional Cloud Sync & Backup
+                CommandGlassCard(modifier = Modifier.fillMaxWidth()) {
                     Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        AppThemeStyle.entries.forEach { theme ->
-                            val preview = paletteFor(theme)
-                            FilterChip(
-                                selected = settings.appThemeStyle == theme,
-                                onClick = { onUpdateSettings { it.copy(appThemeStyle = theme) } },
-                                leadingIcon = {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(14.dp)
-                                            .clip(CircleShape)
-                                            .background(preview.tealPrimary)
-                                            .border(1.5.dp, preview.canvas, CircleShape)
-                                    )
-                                },
-                                label = { Text(theme.label) },
-                                modifier = Modifier.testTag("onboarding_theme_${theme.name}")
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            CompactIconBadge(
+                                icon = if (syncUserProfile != null) Icons.Default.CloudDone else Icons.Default.CloudUpload,
+                                accent = if (syncUserProfile != null) palette.emeraldSuccess else palette.tealPrimary,
+                                sizeDp = 32,
+                                iconSizeDp = 18
                             )
+                            Column {
+                                Text(
+                                    text = "Cloud Sync & Backup",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "Optional • Back up tasks & restore anytime",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.textSecondary
+                                )
+                            }
                         }
+                        if (syncUserProfile != null) {
+                            StatusPill(text = "Connected", accent = palette.emeraldSuccess)
+                        }
+                    }
+                    if (syncUserProfile != null) {
+                        Text(
+                            text = syncUserProfile.email ?: syncUserProfile.displayName ?: "Signed in with Google",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = palette.emeraldSuccess
+                        )
+                    } else {
+                        CommandTonalButton(
+                            text = "Continue with Google",
+                            icon = Icons.Default.CloudUpload,
+                            accent = palette.tealPrimary,
+                            loading = isSyncing,
+                            onClick = onSignInGoogle,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("onboarding_google_signin_btn")
+                        )
                     }
                 }
 
@@ -270,7 +312,7 @@ fun OnboardingScreen(
                     onClick = onConfirmStrictActivation,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(54.dp)
+                        .height(42.dp)
                         .testTag("confirm_strict_onboarding_btn")
                 )
             }

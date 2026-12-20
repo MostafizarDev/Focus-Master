@@ -28,7 +28,8 @@ object UsageStatsHelper {
         "dialer", "telecom", "phone", "emergency", "contacts", "messaging", "mms",
         "settings", "systemui", "permissioncontroller", "packageinstaller",
         "launcher", "trebuchet", "miui.home", "nexuslauncher", "inputmethod",
-        "gboard", "swiftkey", "latinime", "deskclock", "camera"
+        "gboard", "swiftkey", "latinime", "deskclock", "camera",
+        "documentsui", "myfiles", "fileexplorer", "filemanager", "providers.downloads"
     )
 
     private val essentialCommunicationPackages = setOf(
@@ -84,6 +85,12 @@ object UsageStatsHelper {
         return packageName in essentialCommunicationPackages
     }
 
+    fun isKnownDistractionPackage(packageName: String, label: String = ""): Boolean {
+        val pkgLower = packageName.lowercase()
+        val lblLower = label.lowercase()
+        return knownDistractionKeywords.any { pkgLower.contains(it) || (lblLower.isNotBlank() && lblLower.contains(it)) }
+    }
+
     fun isBankOrFinancialPackage(packageName: String, label: String = ""): Boolean {
         val rawPkg = packageName.lowercase()
         val rawLbl = label.lowercase()
@@ -115,6 +122,13 @@ object UsageStatsHelper {
 
     fun isProductiveWorkToolPackage(packageName: String): Boolean {
         return packageName in productiveWorkPackages
+    }
+
+    fun isSystemUtilityApp(packageName: String, label: String = ""): Boolean {
+        val lowerPkg = packageName.lowercase()
+        val lowerLbl = label.lowercase()
+        return protectedSystemKeywords.any { it in lowerPkg } ||
+            (lowerLbl == "files" && (lowerPkg.startsWith("com.android.") || lowerPkg.startsWith("com.google.android.")))
     }
 
     fun isEssentialProtectedPackage(context: Context, packageName: String): Boolean {

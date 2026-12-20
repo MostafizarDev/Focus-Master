@@ -9,14 +9,17 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.model.AppThemeStyle
 import com.example.model.BlockingLevel
 import com.example.model.CoachLanguage
+import com.example.model.CoachPersonaMode
 import com.example.model.DisciplineMode
 import com.example.model.ProofSystemMode
 import com.example.model.UiLanguage
 import com.example.model.VoiceGenderPreference
+import com.example.model.VoiceProfile
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -61,7 +64,29 @@ data class UserSettings(
     val allowEssentialCommunicationApps: Boolean = true,
     val enforceEntertainmentTimeWindow: Boolean = false,
     val lastMorningGreetingDateKey: String = "",
-    val autoMorningBriefingEnabled: Boolean = true
+    val autoMorningBriefingEnabled: Boolean = true,
+    val autoSpeakCoachReplies: Boolean = true,
+    val hiddenCoachPrompts: Set<String> = emptySet(),
+    val appLockEnabled: Boolean = false,
+    val screenshotProtectionEnabled: Boolean = false,
+    val lastSyncedOwnerUid: String = "",
+    val dailySocialLimitMinutes: Int = 0,
+    val perAppLimitEnabledPackages: Set<String> = emptySet(),
+    val ironcladLockUntilMillis: Long = 0L,
+    val ironcladAntiTamperSettings: Boolean = false,
+    val ironcladUntilMandatoryDone: Boolean = false,
+    val partnerPinHash: String = "",
+    val partnerPinSalt: String = "",
+    val googleDriveConnected: Boolean = false,
+    val googleDriveAutoBackup: Boolean = false,
+    val lastDriveBackupAtMillis: Long = 0L,
+    val lastDriveBackupFileName: String = "",
+    val lastQuotaWarningDateKey: String = "",
+    val coachPersonaMode: CoachPersonaMode = CoachPersonaMode.COACH,
+    val aiNaturalVoiceEnabled: Boolean = true,
+    val autoStartGuardOnFocus: Boolean = false,
+    val keepScreenOnDuringFocus: Boolean = true,
+    val voiceProfile: VoiceProfile = VoiceProfile.AUTO
 )
 
 class UserSettingsStore(private val context: Context) {
@@ -103,6 +128,28 @@ class UserSettingsStore(private val context: Context) {
         val ENFORCE_ENT_WINDOW = booleanPreferencesKey("enforce_ent_window")
         val LAST_MORNING_GREETING_DATE = stringPreferencesKey("last_morning_greeting_date")
         val AUTO_MORNING_BRIEFING = booleanPreferencesKey("auto_morning_briefing")
+        val AUTO_SPEAK_COACH_REPLIES = booleanPreferencesKey("auto_speak_coach_replies")
+        val HIDDEN_COACH_PROMPTS = stringSetPreferencesKey("hidden_coach_prompts")
+        val APP_LOCK_ENABLED = booleanPreferencesKey("app_lock_enabled")
+        val SCREENSHOT_PROTECTION_ENABLED = booleanPreferencesKey("screenshot_protection_enabled")
+        val LAST_SYNCED_OWNER_UID = stringPreferencesKey("last_synced_owner_uid")
+        val DAILY_SOCIAL_LIMIT_MIN = intPreferencesKey("daily_social_limit_min")
+        val PER_APP_LIMIT_PACKAGES = stringSetPreferencesKey("per_app_limit_packages")
+        val IRONCLAD_LOCK_UNTIL = longPreferencesKey("ironclad_lock_until")
+        val IRONCLAD_ANTI_TAMPER = booleanPreferencesKey("ironclad_anti_tamper")
+        val IRONCLAD_UNTIL_MANDATORY = booleanPreferencesKey("ironclad_until_mandatory")
+        val PARTNER_PIN_HASH = stringPreferencesKey("partner_pin_hash")
+        val PARTNER_PIN_SALT = stringPreferencesKey("partner_pin_salt")
+        val GOOGLE_DRIVE_CONNECTED = booleanPreferencesKey("google_drive_connected")
+        val GOOGLE_DRIVE_AUTO_BACKUP = booleanPreferencesKey("google_drive_auto_backup")
+        val LAST_DRIVE_BACKUP_AT = longPreferencesKey("last_drive_backup_at")
+        val LAST_DRIVE_BACKUP_FILE = stringPreferencesKey("last_drive_backup_file")
+        val LAST_QUOTA_WARNING_DATE = stringPreferencesKey("last_quota_warning_date")
+        val COACH_PERSONA_MODE = stringPreferencesKey("coach_persona_mode")
+        val AI_NATURAL_VOICE_ENABLED = booleanPreferencesKey("ai_natural_voice_enabled")
+        val AUTO_START_GUARD_ON_FOCUS = booleanPreferencesKey("auto_start_guard_on_focus")
+        val KEEP_SCREEN_ON_DURING_FOCUS = booleanPreferencesKey("keep_screen_on_during_focus")
+        val VOICE_PROFILE = stringPreferencesKey("voice_profile")
     }
 
     private fun readFromPrefs(prefs: Preferences): UserSettings = UserSettings(
@@ -142,7 +189,29 @@ class UserSettingsStore(private val context: Context) {
         allowEssentialCommunicationApps = prefs[Keys.ALLOW_ESSENTIAL_COMM] ?: true,
         enforceEntertainmentTimeWindow = prefs[Keys.ENFORCE_ENT_WINDOW] ?: false,
         lastMorningGreetingDateKey = prefs[Keys.LAST_MORNING_GREETING_DATE] ?: "",
-        autoMorningBriefingEnabled = prefs[Keys.AUTO_MORNING_BRIEFING] ?: true
+        autoMorningBriefingEnabled = prefs[Keys.AUTO_MORNING_BRIEFING] ?: true,
+        autoSpeakCoachReplies = prefs[Keys.AUTO_SPEAK_COACH_REPLIES] ?: true,
+        hiddenCoachPrompts = prefs[Keys.HIDDEN_COACH_PROMPTS] ?: emptySet(),
+        appLockEnabled = prefs[Keys.APP_LOCK_ENABLED] ?: false,
+        screenshotProtectionEnabled = prefs[Keys.SCREENSHOT_PROTECTION_ENABLED] ?: false,
+        lastSyncedOwnerUid = prefs[Keys.LAST_SYNCED_OWNER_UID] ?: "",
+        dailySocialLimitMinutes = prefs[Keys.DAILY_SOCIAL_LIMIT_MIN] ?: 0,
+        perAppLimitEnabledPackages = prefs[Keys.PER_APP_LIMIT_PACKAGES] ?: emptySet(),
+        ironcladLockUntilMillis = prefs[Keys.IRONCLAD_LOCK_UNTIL] ?: 0L,
+        ironcladAntiTamperSettings = prefs[Keys.IRONCLAD_ANTI_TAMPER] ?: false,
+        ironcladUntilMandatoryDone = prefs[Keys.IRONCLAD_UNTIL_MANDATORY] ?: false,
+        partnerPinHash = prefs[Keys.PARTNER_PIN_HASH] ?: "",
+        partnerPinSalt = prefs[Keys.PARTNER_PIN_SALT] ?: "",
+        googleDriveConnected = prefs[Keys.GOOGLE_DRIVE_CONNECTED] ?: false,
+        googleDriveAutoBackup = prefs[Keys.GOOGLE_DRIVE_AUTO_BACKUP] ?: false,
+        lastDriveBackupAtMillis = prefs[Keys.LAST_DRIVE_BACKUP_AT] ?: 0L,
+        lastDriveBackupFileName = prefs[Keys.LAST_DRIVE_BACKUP_FILE] ?: "",
+        lastQuotaWarningDateKey = prefs[Keys.LAST_QUOTA_WARNING_DATE] ?: "",
+        coachPersonaMode = enumOrDefault(prefs[Keys.COACH_PERSONA_MODE], CoachPersonaMode.COACH),
+        aiNaturalVoiceEnabled = prefs[Keys.AI_NATURAL_VOICE_ENABLED] ?: true,
+        autoStartGuardOnFocus = prefs[Keys.AUTO_START_GUARD_ON_FOCUS] ?: false,
+        keepScreenOnDuringFocus = prefs[Keys.KEEP_SCREEN_ON_DURING_FOCUS] ?: true,
+        voiceProfile = enumOrDefault(prefs[Keys.VOICE_PROFILE], VoiceProfile.AUTO)
     )
 
     val settingsFlow: Flow<UserSettings> = context.userSettingsDataStore.data.map { readFromPrefs(it) }
@@ -199,6 +268,28 @@ class UserSettingsStore(private val context: Context) {
             prefs[Keys.ENFORCE_ENT_WINDOW] = next.enforceEntertainmentTimeWindow
             prefs[Keys.LAST_MORNING_GREETING_DATE] = next.lastMorningGreetingDateKey
             prefs[Keys.AUTO_MORNING_BRIEFING] = next.autoMorningBriefingEnabled
+            prefs[Keys.AUTO_SPEAK_COACH_REPLIES] = next.autoSpeakCoachReplies
+            prefs[Keys.HIDDEN_COACH_PROMPTS] = next.hiddenCoachPrompts
+            prefs[Keys.APP_LOCK_ENABLED] = next.appLockEnabled
+            prefs[Keys.SCREENSHOT_PROTECTION_ENABLED] = next.screenshotProtectionEnabled
+            prefs[Keys.LAST_SYNCED_OWNER_UID] = next.lastSyncedOwnerUid
+            prefs[Keys.DAILY_SOCIAL_LIMIT_MIN] = next.dailySocialLimitMinutes
+            prefs[Keys.PER_APP_LIMIT_PACKAGES] = next.perAppLimitEnabledPackages
+            prefs[Keys.IRONCLAD_LOCK_UNTIL] = next.ironcladLockUntilMillis
+            prefs[Keys.IRONCLAD_ANTI_TAMPER] = next.ironcladAntiTamperSettings
+            prefs[Keys.IRONCLAD_UNTIL_MANDATORY] = next.ironcladUntilMandatoryDone
+            prefs[Keys.PARTNER_PIN_HASH] = next.partnerPinHash
+            prefs[Keys.PARTNER_PIN_SALT] = next.partnerPinSalt
+            prefs[Keys.GOOGLE_DRIVE_CONNECTED] = next.googleDriveConnected
+            prefs[Keys.GOOGLE_DRIVE_AUTO_BACKUP] = next.googleDriveAutoBackup
+            prefs[Keys.LAST_DRIVE_BACKUP_AT] = next.lastDriveBackupAtMillis
+            prefs[Keys.LAST_DRIVE_BACKUP_FILE] = next.lastDriveBackupFileName
+            prefs[Keys.LAST_QUOTA_WARNING_DATE] = next.lastQuotaWarningDateKey
+            prefs[Keys.COACH_PERSONA_MODE] = next.coachPersonaMode.name
+            prefs[Keys.AI_NATURAL_VOICE_ENABLED] = next.aiNaturalVoiceEnabled
+            prefs[Keys.AUTO_START_GUARD_ON_FOCUS] = next.autoStartGuardOnFocus
+            prefs[Keys.KEEP_SCREEN_ON_DURING_FOCUS] = next.keepScreenOnDuringFocus
+            prefs[Keys.VOICE_PROFILE] = next.voiceProfile.name
         }
     }
 

@@ -1,8 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item
-        android:width="66dp"
-        android:height="66dp"
-        android:drawable="@drawable/ic_focus_master_icon_1797180881458"
-        android:gravity="center" />
-</layer-list>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Teal outer focus ring comfortably centered inside the 66dp adaptive safe zone -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,30 A24,24 0 1,0 54,78 A24,24 0 1,0 54,30 Z"
+        android:strokeWidth="6.8"
+        android:strokeColor="#10B19F" />
+    <!-- Crisp white checkmark centered inside the ring -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M43.5,54.5 L50.8,61.8 L65.0,46.8"
+        android:strokeWidth="5.4"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="square"
+        android:strokeLineJoin="miter" />
+</vector>

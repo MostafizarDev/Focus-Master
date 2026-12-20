@@ -1,5 +1,5 @@
 {
-  "name": "FOCUS MASTER",
+  "name": "Focus Master",
   "description": "Executive personal digital discipline, task proof, focus timer, and distraction blocker application.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

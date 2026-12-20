@@ -3,19 +3,25 @@ package com.example
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.example.blocker.BlockedInterstitialActivity
 import com.example.blocker.EnforcementHealthEvaluator
+import com.example.blocker.IroncladChallengeEngine
 import com.example.blocker.PermissionSnapshot
 import com.example.blocker.UsageStatsHelper
 import com.example.coach.HeadmasterTtsManager
 import com.example.coach.OfflineHeadmasterBank
 import com.example.focus.FocusAmbientSoundPlayer
+import com.example.data.local.CoachMessageEntity
+import com.example.data.local.EmergencyOverrideEntity
 import com.example.data.local.FocusDatabase
 import com.example.data.local.FocusSessionEntity
 import com.example.data.local.ProofRecordEntity
 import com.example.data.local.ScheduleBlockEntity
+import com.example.data.local.SubtaskEntity
 import com.example.data.local.TaskEntity
 import com.example.data.local.UserSettings
 import com.example.data.local.UserSettingsStore
+import com.example.sync.BackupJsonCodec
 import com.example.domain.DateKeys
 import com.example.domain.EntertainmentUnlockState
 import com.example.domain.FocusScoreEngine
@@ -68,9 +74,9 @@ class ExampleRobolectricTest {
     }
 
     @Test
-    fun `app name matches FOCUS MASTER`() {
+    fun `app name matches Focus Master`() {
         val appName = context.getString(R.string.app_name)
-        assertEquals("FOCUS MASTER", appName)
+        assertEquals("Focus Master", appName)
     }
 
     @Test
@@ -361,21 +367,25 @@ class ExampleRobolectricTest {
     }
 
     @Test
-    fun `paletteFor provides 5 distinct themes starting with dark Midnight Commander`() {
+    fun `paletteFor provides 7 distinct themes starting with dark Midnight Commander`() {
         val midnight = paletteFor(AppThemeStyle.MIDNIGHT_COMMANDER)
         val ocean = paletteFor(AppThemeStyle.OCEAN_SLATE)
         val forest = paletteFor(AppThemeStyle.FOREST_NIGHT)
+        val amoled = paletteFor(AppThemeStyle.AMOLED_NOIR)
         val daylight = paletteFor(AppThemeStyle.NATURAL_DAYLIGHT)
         val sunrise = paletteFor(AppThemeStyle.WARM_SUNRISE)
+        val lavender = paletteFor(AppThemeStyle.LAVENDER_BLOOM)
 
         assertTrue(midnight.isDark)
         assertTrue(ocean.isDark)
         assertTrue(forest.isDark)
+        assertTrue(amoled.isDark)
         assertFalse(daylight.isDark)
         assertFalse(sunrise.isDark)
+        assertFalse(lavender.isDark)
 
-        val canvases = setOf(midnight.canvas, ocean.canvas, forest.canvas, daylight.canvas, sunrise.canvas)
-        assertEquals(5, canvases.size)
+        val canvases = setOf(midnight.canvas, ocean.canvas, forest.canvas, amoled.canvas, daylight.canvas, sunrise.canvas, lavender.canvas)
+        assertEquals(7, canvases.size)
     }
 
     @Test
@@ -455,5 +465,167 @@ class ExampleRobolectricTest {
 
         FocusAmbientSoundPlayer.stop()
         assertFalse(FocusAmbientSoundPlayer.isPlaying.value)
+    }
+
+    @Test
+    fun `coach messages persist in order and clear in Room v4`() = runTest {
+        val t0 = System.currentTimeMillis()
+        db.coachMessageDao().insertMessage(
+            CoachMessageEntity(isUser = true, text = "Add 2 styles nest pattern", createdAtMillis = t0)
+        )
+        db.coachMessageDao().insertMessage(
+            CoachMessageEntity(isUser = false, text = "Added task with 2 subtasks.", actionsJson = "[]", createdAtMillis = t0 + 10)
+        )
+        val loaded = db.coachMessageDao().observeAllMessages().first()
+        assertEquals(2, loaded.size)
+        assertTrue(loaded[0].isUser)
+        assertEquals("Added task with 2 subtasks.", loaded[1].text)
+
+        val recent = db.coachMessageDao().getRecentMessagesOnce(1)
+        assertEquals(1, recent.size)
+        assertEquals("Added task with 2 subtasks.", recent[0].text)
+
+        db.coachMessageDao().clearAllMessages()
+        assertTrue(db.coachMessageDao().observeAllMessages().first().isEmpty())
+    }
+
+    @Test
+    fun `emergency override count, latest query, and reason validator work accurately`() = runTest {
+        assertFalse(BlockedInterstitialActivity.isValidOverrideReason("short"))
+        assertFalse(BlockedInterstitialActivity.isValidOverrideReason("aaaaaaaaaaaa"))
+        assertFalse(BlockedInterstitialActivity.isValidOverrideReason("onewordonlyhere"))
+        assertTrue(BlockedInterstitialActivity.isValidOverrideReason("Reply to urgent client message"))
+
+        val now = System.currentTimeMillis()
+        db.proofAndRewardDao().insertEmergencyOverride(
+            EmergencyOverrideEntity(
+                targetPackageName = "com.facebook.katana",
+                targetAppLabel = "Facebook",
+                reason = "Old override from yesterday",
+                createdAtMillis = now - 25 * 3_600_000L
+            )
+        )
+        db.proofAndRewardDao().insertEmergencyOverride(
+            EmergencyOverrideEntity(
+                targetPackageName = "com.facebook.katana",
+                targetAppLabel = "Facebook",
+                reason = "Checking urgent client order",
+                createdAtMillis = now - 60_000L
+            )
+        )
+        val countToday = db.proofAndRewardDao().countOverridesSince(now - 3_600_000L)
+        assertEquals(1, countToday)
+        val latest = db.proofAndRewardDao().getLastOverrideOnce()
+        assertEquals("Checking urgent client order", latest?.reason)
+    }
+
+    @Test
+    fun `backup JSON export and import round-trips tasks and subtasks without duplicating or deleting`() = runTest {
+        val now = System.currentTimeMillis()
+        val taskId = db.taskDao().insertTask(
+            TaskEntity(
+                title = "2 Style Nest Pattern",
+                description = "Office grading batch",
+                deadlineMillis = now + 7_200_000L,
+                estimatedMinutes = 120,
+                createdAtMillis = now
+            )
+        )
+        db.taskDao().insertSubtasks(
+            listOf(
+                SubtaskEntity(taskId = taskId, title = "Style A", isDone = false, sortOrder = 0),
+                SubtaskEntity(taskId = taskId, title = "Style B", isDone = true, sortOrder = 1)
+            )
+        )
+
+        val json = BackupJsonCodec.exportToJson(db, UserSettings())
+        assertTrue(json.contains("2 Style Nest Pattern"))
+        assertTrue(json.contains("Style A"))
+
+        // Re-importing over the same DB must NOT cascade-delete existing subtasks or duplicate tasks
+        val secondImport = BackupJsonCodec.importFromJson(json, db)
+        assertTrue(secondImport.isSuccess)
+        val tasksAfter = db.taskDao().getAllTasksOnce()
+        val subsAfter = db.taskDao().getSubtasksForTaskOnce(taskId)
+        assertEquals(1, tasksAfter.size)
+        assertEquals(2, subsAfter.size)
+        assertEquals(120, tasksAfter[0].estimatedMinutes)
+
+        // Importing into a fresh DB restores both task and subtasks cleanly
+        val freshDb = Room.inMemoryDatabaseBuilder(context, FocusDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val restored = BackupJsonCodec.importFromJson(json, freshDb)
+            assertTrue(restored.isSuccess)
+            val restoredTasks = freshDb.taskDao().getAllTasksOnce()
+            val restoredSubs = freshDb.taskDao().getAllSubtasksOnce()
+            assertEquals(1, restoredTasks.size)
+            assertEquals("2 Style Nest Pattern", restoredTasks[0].title)
+            assertEquals(2, restoredSubs.size)
+        } finally {
+            freshDb.close()
+        }
+    }
+
+    @Test
+    fun `ironclad challenge engine validates reasons, math, security code, partner pin, and downgrades`() {
+        // Mode ordering & downgrade check
+        assertTrue(IroncladChallengeEngine.isDowngrade(DisciplineMode.IRONCLAD, DisciplineMode.DEEP_FOCUS))
+        assertTrue(IroncladChallengeEngine.isDowngrade(DisciplineMode.IRONCLAD, DisciplineMode.NORMAL))
+        assertTrue(IroncladChallengeEngine.isDowngrade(DisciplineMode.DEEP_FOCUS, DisciplineMode.STRICT))
+        assertFalse(IroncladChallengeEngine.isDowngrade(DisciplineMode.STRICT, DisciplineMode.IRONCLAD))
+        assertFalse(IroncladChallengeEngine.isDowngrade(DisciplineMode.IRONCLAD, DisciplineMode.IRONCLAD))
+
+        // Math problems & security code
+        val problems = IroncladChallengeEngine.generateMathProblems(3)
+        assertEquals(3, problems.size)
+        assertTrue(problems.all { it.prompt.isNotBlank() && it.answer > 0 })
+
+        val code = IroncladChallengeEngine.generateSecurityCode()
+        assertEquals(14, code.length)
+        assertTrue(Regex("^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$").matches(code))
+        assertEquals(code, IroncladChallengeEngine.normalizeCode(code.lowercase()))
+
+        // Strict reason rejections
+        assertFalse(IroncladChallengeEngine.validateStrictReason("too short").isValid)
+        assertFalse(IroncladChallengeEngine.validateStrictReason("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa").isValid)
+        assertFalse(IroncladChallengeEngine.validateStrictReason("need to check asdf qwer zxcv message right now please").isValid)
+        assertFalse(IroncladChallengeEngine.validateStrictReason("bcdfghjklmnp qrstvwxyz bcdfghjklmnp qrstvwxyz bcdfgh").isValid)
+        assertFalse(IroncladChallengeEngine.validateStrictReason("work work work work work work work work work").isValid)
+        assertFalse(IroncladChallengeEngine.validateStrictReason("ami emni ektu dekhbo karon amar boro lagche ajke").isValid)
+        assertFalse(IroncladChallengeEngine.validateStrictReason("আমি শুধু একটু দেখবো কোনো কারণ নেই আমার খুব ভালো লাগছে না").isValid)
+        assertFalse(IroncladChallengeEngine.validateStrictReason("I am just checking reels for fun right now please open").isValid)
+
+        // Strict reason acceptance
+        val validEn = "Need to download urgent updated buyer pattern spec sent by Rahim sir."
+        assertTrue(IroncladChallengeEngine.validateStrictReason(validEn, lang = UiLanguage.ENGLISH).isValid)
+
+        val validBn = "অফিসের বস জরুরি মিটিংয়ের ফাইল পাঠিয়েছেন তাই এখনই ডাউনলোড করে রিপ্লাই দিতে হবে।"
+        assertTrue(IroncladChallengeEngine.validateStrictReason(validBn, lang = UiLanguage.BANGLA).isValid)
+
+        val validBanglishResult = "amamr facebbok a ektu dukte hobe amamr ek frien ammaake facebook ta tag korche reasult sheet amake dekhte hobe . amar friend busy ase tai facebook thake dekhe nite bolche."
+        assertTrue(IroncladChallengeEngine.validateStrictReason(validBanglishResult, lang = UiLanguage.BANGLISH).isValid)
+
+        val validLongWithSingleFiller = "Amar friend exam result sheet tag koreche ajke form fillup er jonno khub dorkar."
+        assertTrue(IroncladChallengeEngine.validateStrictReason(validLongWithSingleFiller, lang = UiLanguage.BANGLISH).isValid)
+
+        // Short or stacked vague filler stays rejected
+        assertFalse(IroncladChallengeEngine.validateStrictReason("khub dorkar facebook akhon amar jonno please").isValid)
+        assertFalse(IroncladChallengeEngine.validateStrictReason("please khule dao amar facebook khub dorkar ektu dekhbo shudhu ek minute jonno").isValid)
+
+        // Duplicate previous reason rejection
+        assertFalse(IroncladChallengeEngine.validateStrictReason(validEn, previousReason = validEn).isValid)
+
+        // Partner PIN salted PBKDF2 hash & verify
+        val (salt, hash) = IroncladChallengeEngine.hashPartnerPin("482910")
+        assertTrue(salt.isNotBlank())
+        assertTrue(hash.isNotBlank())
+        assertTrue(IroncladChallengeEngine.verifyPartnerPin("482910", salt, hash))
+        assertFalse(IroncladChallengeEngine.verifyPartnerPin("000000", salt, hash))
+        assertFalse(IroncladChallengeEngine.verifyPartnerPin("", salt, hash))
+
+        // AMOLED_NOIR near-black canvas
+        assertEquals(0xFF06080DL, (paletteFor(AppThemeStyle.AMOLED_NOIR).canvas.value shr 32).toLong())
     }
 }

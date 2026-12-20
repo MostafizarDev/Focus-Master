@@ -34,8 +34,20 @@ interface TaskDao {
     @Query("SELECT * FROM subtasks ORDER BY sortOrder ASC, id ASC")
     fun observeAllSubtasks(): Flow<List<SubtaskEntity>>
 
+    @Query("SELECT * FROM subtasks ORDER BY sortOrder ASC, id ASC")
+    suspend fun getAllSubtasksOnce(): List<SubtaskEntity>
+
+    @Query("SELECT * FROM subtasks WHERE taskId = :taskId ORDER BY sortOrder ASC, id ASC")
+    suspend fun getSubtasksForTaskOnce(taskId: Long): List<SubtaskEntity>
+
+    @Query("SELECT * FROM subtasks WHERE id = :subtaskId LIMIT 1")
+    suspend fun getSubtaskById(subtaskId: Long): SubtaskEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSubtask(subtask: SubtaskEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSubtasks(items: List<SubtaskEntity>)
 
     @Update
     suspend fun updateSubtask(subtask: SubtaskEntity)
@@ -58,6 +70,9 @@ interface FocusSessionDao {
     @Query("SELECT * FROM focus_sessions WHERE completed = 1 AND interrupted = 0")
     suspend fun getAllCompletedSessionsOnce(): List<FocusSessionEntity>
 
+    @Query("SELECT * FROM focus_sessions ORDER BY startedAtMillis DESC")
+    suspend fun getAllSessionsOnce(): List<FocusSessionEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSession(session: FocusSessionEntity): Long
 
@@ -76,6 +91,9 @@ interface BlockedAppDao {
     @Query("SELECT * FROM blocked_apps WHERE isBlocked = 1")
     suspend fun getActiveBlockedAppsOnce(): List<BlockedAppEntity>
 
+    @Query("SELECT * FROM blocked_apps ORDER BY isBlocked DESC, appLabel ASC")
+    suspend fun getAllBlockedAppsOnce(): List<BlockedAppEntity>
+
     @Query("SELECT * FROM blocked_apps WHERE packageName = :pkg LIMIT 1")
     suspend fun getBlockedApp(pkg: String): BlockedAppEntity?
 
@@ -93,6 +111,12 @@ interface BlockedAppDao {
 
     @Query("UPDATE blocked_apps SET isBlocked = 0")
     suspend fun clearAllBlockedApps()
+
+    @Query("UPDATE blocked_apps SET dailyLimitMinutes = :limitMinutes WHERE packageName = :pkg")
+    suspend fun updateDailyLimit(pkg: String, limitMinutes: Int)
+
+    @Query("SELECT * FROM blocked_apps WHERE dailyLimitMinutes > 0")
+    suspend fun getAppsWithDailyLimitOnce(): List<BlockedAppEntity>
 }
 
 @Dao
@@ -145,6 +169,15 @@ interface ProofAndRewardDao {
     @Query("SELECT * FROM emergency_overrides ORDER BY createdAtMillis DESC")
     fun observeEmergencyOverrides(): Flow<List<EmergencyOverrideEntity>>
 
+    @Query("SELECT * FROM emergency_overrides ORDER BY createdAtMillis DESC")
+    suspend fun getAllOverridesOnce(): List<EmergencyOverrideEntity>
+
+    @Query("SELECT COUNT(*) FROM emergency_overrides WHERE createdAtMillis >= :sinceMillis")
+    suspend fun countOverridesSince(sinceMillis: Long): Int
+
+    @Query("SELECT * FROM emergency_overrides ORDER BY createdAtMillis DESC LIMIT 1")
+    suspend fun getLastOverrideOnce(): EmergencyOverrideEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertEmergencyOverride(entry: EmergencyOverrideEntity): Long
 }
@@ -187,6 +220,33 @@ interface DailyLogAndScheduleDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertNotification(notification: DisciplineNotificationEntity): Long
 
+    @Query("SELECT * FROM schedule_blocks WHERE id = :id LIMIT 1")
+    suspend fun getScheduleBlockById(id: Long): ScheduleBlockEntity?
+
     @Query("UPDATE notifications SET dismissed = 1 WHERE id = :id")
     suspend fun dismissNotification(id: Long)
+}
+
+@Dao
+interface CoachMessageDao {
+    @Query("SELECT * FROM coach_messages ORDER BY createdAtMillis ASC, id ASC")
+    fun observeAllMessages(): Flow<List<CoachMessageEntity>>
+
+    @Query("SELECT * FROM coach_messages WHERE personaMode = :personaMode ORDER BY createdAtMillis ASC, id ASC")
+    fun observeMessagesByPersona(personaMode: String): Flow<List<CoachMessageEntity>>
+
+    @Query("SELECT * FROM coach_messages ORDER BY createdAtMillis DESC, id DESC LIMIT :limit")
+    suspend fun getRecentMessagesOnce(limit: Int): List<CoachMessageEntity>
+
+    @Query("SELECT * FROM coach_messages WHERE personaMode = :personaMode ORDER BY createdAtMillis DESC, id DESC LIMIT :limit")
+    suspend fun getRecentMessagesByPersonaOnce(personaMode: String, limit: Int): List<CoachMessageEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertMessage(msg: CoachMessageEntity): Long
+
+    @Query("DELETE FROM coach_messages")
+    suspend fun clearAllMessages()
+
+    @Query("DELETE FROM coach_messages WHERE personaMode = :personaMode")
+    suspend fun clearMessagesByPersona(personaMode: String)
 }

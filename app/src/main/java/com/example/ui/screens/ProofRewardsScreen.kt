@@ -3,7 +3,6 @@ package com.example.ui.screens
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,22 +21,24 @@ import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.WarningAmber
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -51,7 +52,6 @@ import coil.compose.AsyncImage
 import com.example.data.local.BlockedAppEntity
 import com.example.data.local.UserSettings
 import com.example.domain.EntertainmentUnlockState
-import com.example.ui.components.CommandGlassCard
 import com.example.ui.components.CommandPrimaryButton
 import com.example.ui.components.FixedScreenHeader
 import com.example.ui.components.InstalledAppIconBadge
@@ -66,6 +66,8 @@ import java.util.Locale
 @Composable
 fun ProofRewardsScreen(
     state: MainUiState,
+    onBack: (() -> Unit)? = null,
+    embedded: Boolean = false,
     onUseEntertainment: (Int, String) -> Unit,
     onToggleRewardQualifying: (BlockedAppEntity) -> Unit,
     onUpdateSettings: ((UserSettings) -> UserSettings) -> Unit
@@ -73,39 +75,56 @@ fun ProofRewardsScreen(
     val palette = LocalFocusPalette.current
     val strings = LocalAppStrings.current
     var selectedTab by remember { mutableIntStateOf(0) }
+    var showRulesDialog by remember { mutableStateOf(false) }
     val dateFormat = remember { SimpleDateFormat("MMM dd, hh:mm a", Locale.US) }
     val unlockState = state.entertainmentUnlockState
     val dailyCap = state.settings.maxDailyEntertainmentMinutes.coerceAtLeast(1)
     val bankProgress = (state.availableEntertainmentMinutes.toFloat() / dailyCap.toFloat()).coerceIn(0f, 1f)
-    val qualifyingApps = remember(state.blockedApps) { state.blockedApps.filter { it.qualifiesForRewardUnlock } }
+    val rewardCandidateApps = remember(state.blockedApps) {
+        state.blockedApps.filterNot {
+            com.example.blocker.UsageStatsHelper.isSystemUtilityApp(it.packageName, it.appLabel)
+        }
+    }
+    val qualifyingApps = remember(rewardCandidateApps) { rewardCandidateApps.filter { it.qualifiesForRewardUnlock } }
 
     Column(
         modifier = Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        FixedScreenHeader(
-            title = strings.hubRewards,
-            leadingIcon = Icons.Default.EmojiEvents,
-            titleBlockBox = true,
-            trailing = {
-                StatusPill(
-                    text = if (unlockState is EntertainmentUnlockState.Unlocked) "OPEN" else "LOCKED",
-                    accent = if (unlockState is EntertainmentUnlockState.Unlocked) palette.emeraldSuccess else palette.crimsonError,
-                    icon = if (unlockState is EntertainmentUnlockState.Unlocked) Icons.Default.LockOpen else Icons.Default.Lock
-                )
-            }
-        )
+        if (!embedded) {
+            FixedScreenHeader(
+                title = strings.hubRewards,
+                leadingIcon = Icons.Default.EmojiEvents,
+                titleBlockBox = true,
+                onBack = onBack,
+                backContentDescription = strings.backToMore,
+                trailing = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { showRulesDialog = true }) {
+                            Icon(Icons.Default.Tune, contentDescription = strings.rewardsRulesTitle, tint = palette.tealPrimary)
+                        }
+                        StatusPill(
+                            text = if (unlockState is EntertainmentUnlockState.Unlocked) "OPEN" else "LOCKED",
+                            accent = if (unlockState is EntertainmentUnlockState.Unlocked) palette.emeraldSuccess else palette.crimsonError,
+                            icon = if (unlockState is EntertainmentUnlockState.Unlocked) Icons.Default.LockOpen else Icons.Default.Lock
+                        )
+                    }
+                }
+            )
+        }
         LazyColumn(
             modifier = Modifier
                 .weight(1f)
                 .widthIn(max = 720.dp)
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(horizontal = if (embedded) 0.dp else 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item { Spacer(Modifier.height(4.dp)) }
+            if (!embedded) {
+                item { Spacer(Modifier.height(4.dp)) }
+            }
 
-            // Entertainment Bank & Unlock Gate Card
+            // Clean Entertainment Bank & Unlock Gate Card + Rules Gear Button
             item {
                 val (cardBg, accent) = when (unlockState) {
                     is EntertainmentUnlockState.Unlocked -> palette.emeraldContainer to palette.emeraldSuccess
@@ -137,11 +156,29 @@ fun ProofRewardsScreen(
                                     fontWeight = FontWeight.Bold
                                 )
                             }
-                            Text(
-                                text = "${state.availableEntertainmentMinutes}m / ${state.settings.maxDailyEntertainmentMinutes}m",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = "${state.availableEntertainmentMinutes}m / ${state.settings.maxDailyEntertainmentMinutes}m",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                IconButton(
+                                    onClick = { showRulesDialog = true },
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .testTag("rewards_rules_settings_btn")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Tune,
+                                        contentDescription = strings.rewardsRulesTitle,
+                                        tint = palette.textPrimary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
                         }
 
                         LinearProgressIndicator(
@@ -152,6 +189,17 @@ fun ProofRewardsScreen(
                                 .fillMaxWidth()
                                 .height(8.dp)
                                 .clip(RoundedCornerShape(4.dp))
+                        )
+
+                        Text(
+                            text = "${state.settings.focusMinutesPerRewardBlock}→${state.settings.rewardMinutesPerBlock}m • " +
+                                if (state.settings.enforceEntertainmentTimeWindow) {
+                                    "${state.settings.permittedEntertainmentStartHour}–${state.settings.permittedEntertainmentEndHour}h"
+                                } else {
+                                    "Anytime"
+                                },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.textSecondary
                         )
 
                         when (unlockState) {
@@ -186,114 +234,18 @@ fun ProofRewardsScreen(
                 }
             }
 
-            // Reward Integrity Rules & Configurable Thresholds
-            item {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = palette.card),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .border(1.dp, palette.outline, RoundedCornerShape(16.dp))
-                ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Default.Security, contentDescription = null, tint = palette.tealPrimary)
-                            Text("Reward Ratio", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        }
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            listOf(
-                                Triple("60→10m", 60, 10),
-                                Triple("45→10m", 45, 10),
-                                Triple("30→5m", 30, 5)
-                            ).forEach { (label, focusM, rewM) ->
-                                FilterChip(
-                                    selected = state.settings.focusMinutesPerRewardBlock == focusM && state.settings.rewardMinutesPerBlock == rewM,
-                                    onClick = {
-                                        onUpdateSettings {
-                                            it.copy(
-                                                focusMinutesPerRewardBlock = focusM,
-                                                rewardMinutesPerBlock = rewM
-                                            )
-                                        }
-                                    },
-                                    label = { Text(label) }
-                                )
-                            }
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("Daily Cap", style = MaterialTheme.typography.bodySmall)
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                listOf(30, 45, 60).forEach { cap ->
-                                    FilterChip(
-                                        selected = state.settings.maxDailyEntertainmentMinutes == cap,
-                                        onClick = { onUpdateSettings { it.copy(maxDailyEntertainmentMinutes = cap) } },
-                                        label = { Text("${cap}m") }
-                                    )
-                                }
-                            }
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("Window", style = MaterialTheme.typography.bodySmall)
-                            Row(
-                                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                FilterChip(
-                                    selected = !state.settings.enforceEntertainmentTimeWindow,
-                                    onClick = {
-                                        onUpdateSettings { it.copy(enforceEntertainmentTimeWindow = false) }
-                                    },
-                                    label = { Text("Anytime") }
-                                )
-                                listOf(
-                                    "19–22h" to (19 to 22),
-                                    "20–22h" to (20 to 22),
-                                    "18–21h" to (18 to 21)
-                                ).forEach { (lbl, hrs) ->
-                                    FilterChip(
-                                        selected = state.settings.enforceEntertainmentTimeWindow &&
-                                            state.settings.permittedEntertainmentStartHour == hrs.first &&
-                                            state.settings.permittedEntertainmentEndHour == hrs.second,
-                                        onClick = {
-                                            onUpdateSettings {
-                                                it.copy(
-                                                    enforceEntertainmentTimeWindow = true,
-                                                    permittedEntertainmentStartHour = hrs.first,
-                                                    permittedEntertainmentEndHour = hrs.second
-                                                )
-                                            }
-                                        },
-                                        label = { Text(lbl) }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
             // Qualifying Reward Apps
-            if (state.blockedApps.isNotEmpty()) {
+            if (rewardCandidateApps.isNotEmpty()) {
                 item {
                     Card(
                         colors = CardDefaults.cardColors(containerColor = palette.card),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .border(1.dp, palette.outline, RoundedCornerShape(16.dp))
+                            .border(0.75.dp, palette.outline.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("Reward Apps", style = MaterialTheme.typography.titleMedium)
-                            state.blockedApps.take(6).forEach { app ->
+                            Text("Reward Apps", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            rewardCandidateApps.take(6).forEach { app ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -309,7 +261,7 @@ fun ProofRewardsScreen(
                                             contentDescription = app.appLabel,
                                             fallbackIcon = Icons.Default.EmojiEvents,
                                             accent = palette.tealPrimary,
-                                            sizeDp = 32
+                                            sizeDp = 30
                                         )
                                         Text(app.appLabel, style = MaterialTheme.typography.bodyMedium)
                                     }
@@ -335,13 +287,13 @@ fun ProofRewardsScreen(
                     FilterChip(
                         selected = selectedTab == 0,
                         onClick = { selectedTab = 0 },
-                        label = { Text("Proof History (${state.proofRecords.size})") },
+                        label = { Text("Proofs (${state.proofRecords.size})") },
                         modifier = Modifier.testTag("tab_proof_history")
                     )
                     FilterChip(
                         selected = selectedTab == 1,
                         onClick = { selectedTab = 1 },
-                        label = { Text("Reward Ledger (${state.rewardLedger.size})") },
+                        label = { Text("Ledger (${state.rewardLedger.size})") },
                         modifier = Modifier.testTag("tab_reward_ledger")
                     )
                     FilterChip(
@@ -357,7 +309,7 @@ fun ProofRewardsScreen(
                 0 -> {
                     if (state.proofRecords.isEmpty()) {
                         item {
-                            EmptyAuditCard("No proof records submitted yet. Complete a task in My Tasks to log auditable evidence.")
+                            EmptyAuditCard("0 proof records yet.")
                         }
                     } else {
                         items(state.proofRecords, key = { it.id }) { proof ->
@@ -383,11 +335,6 @@ fun ProofRewardsScreen(
                                             color = palette.textSecondary
                                         )
                                     }
-                                    Text(
-                                        text = "Submitted: ${proof.proofTypesSubmitted}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = palette.tealPrimary
-                                    )
                                     if (proof.writtenReport.isNotBlank()) {
                                         Text(proof.writtenReport, style = MaterialTheme.typography.bodySmall)
                                     }
@@ -402,13 +349,6 @@ fun ProofRewardsScreen(
                                                 .clip(RoundedCornerShape(10.dp))
                                         )
                                     }
-                                    if (!proof.aiAdvisoryNote.isNullOrBlank()) {
-                                        Text(
-                                            text = "AI Advisory Note: ${proof.aiAdvisoryNote}",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = palette.textSecondary
-                                        )
-                                    }
                                 }
                             }
                         }
@@ -417,7 +357,7 @@ fun ProofRewardsScreen(
                 1 -> {
                     if (state.rewardLedger.isEmpty()) {
                         item {
-                            EmptyAuditCard("No reward transactions yet. Finish a focus session or complete all mandatory tasks.")
+                            EmptyAuditCard("0 reward transactions yet.")
                         }
                     } else {
                         items(state.rewardLedger, key = { it.id }) { entry ->
@@ -455,7 +395,7 @@ fun ProofRewardsScreen(
                 else -> {
                     if (state.emergencyOverrides.isEmpty()) {
                         item {
-                            EmptyAuditCard("Zero emergency overrides recorded. Keep your discipline record clean.")
+                            EmptyAuditCard("0 emergency overrides.")
                         }
                     } else {
                         items(state.emergencyOverrides, key = { it.id }) { ov ->
@@ -468,11 +408,11 @@ fun ProofRewardsScreen(
                                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Icon(Icons.Default.WarningAmber, contentDescription = null, tint = palette.crimsonError, modifier = Modifier.size(18.dp))
-                                        Text("${ov.targetAppLabel} (+${ov.grantedMinutes}m emergency grace)", style = MaterialTheme.typography.titleSmall, color = palette.crimsonError)
+                                        Text("${ov.targetAppLabel} (+${ov.grantedMinutes}m)", style = MaterialTheme.typography.titleSmall, color = palette.crimsonError)
                                     }
-                                    Text("Reason: ${ov.reason}", style = MaterialTheme.typography.bodySmall)
+                                    Text(ov.reason, style = MaterialTheme.typography.bodySmall)
                                     Text(
-                                        text = "${dateFormat.format(Date(ov.createdAtMillis))} • Deducted 7 discipline pts",
+                                        text = "${dateFormat.format(Date(ov.createdAtMillis))} • -7 pts",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = palette.textSecondary
                                     )
@@ -483,9 +423,114 @@ fun ProofRewardsScreen(
                 }
             }
 
-            item { Spacer(Modifier.height(20.dp)) }
+            item { Spacer(Modifier.height(16.dp)) }
         }
     }
+
+    if (showRulesDialog) {
+        RewardRulesDialog(
+            settings = state.settings,
+            onUpdateSettings = onUpdateSettings,
+            onDismiss = { showRulesDialog = false }
+        )
+    }
+}
+
+@Composable
+private fun RewardRulesDialog(
+    settings: UserSettings,
+    onUpdateSettings: ((UserSettings) -> UserSettings) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val palette = LocalFocusPalette.current
+    val strings = LocalAppStrings.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = palette.card,
+        titleContentColor = palette.textPrimary,
+        textContentColor = palette.textPrimary,
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Default.Security, contentDescription = null, tint = palette.tealPrimary)
+                Text(strings.rewardsRulesTitle)
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Reward Ratio", style = MaterialTheme.typography.labelLarge)
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(
+                        Triple("60→10m", 60, 10),
+                        Triple("45→10m", 45, 10),
+                        Triple("30→5m", 30, 5)
+                    ).forEach { (label, focusM, rewM) ->
+                        FilterChip(
+                            selected = settings.focusMinutesPerRewardBlock == focusM && settings.rewardMinutesPerBlock == rewM,
+                            onClick = {
+                                onUpdateSettings {
+                                    it.copy(
+                                        focusMinutesPerRewardBlock = focusM,
+                                        rewardMinutesPerBlock = rewM
+                                    )
+                                }
+                            },
+                            label = { Text(label) }
+                        )
+                    }
+                }
+                Text("Daily Cap", style = MaterialTheme.typography.labelLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(30, 45, 60).forEach { cap ->
+                        FilterChip(
+                            selected = settings.maxDailyEntertainmentMinutes == cap,
+                            onClick = { onUpdateSettings { it.copy(maxDailyEntertainmentMinutes = cap) } },
+                            label = { Text("${cap}m") }
+                        )
+                    }
+                }
+                Text("Window", style = MaterialTheme.typography.labelLarge)
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    FilterChip(
+                        selected = !settings.enforceEntertainmentTimeWindow,
+                        onClick = {
+                            onUpdateSettings { it.copy(enforceEntertainmentTimeWindow = false) }
+                        },
+                        label = { Text("Anytime") }
+                    )
+                    listOf(
+                        "19–22h" to (19 to 22),
+                        "20–22h" to (20 to 22),
+                        "18–21h" to (18 to 21)
+                    ).forEach { (lbl, hrs) ->
+                        FilterChip(
+                            selected = settings.enforceEntertainmentTimeWindow &&
+                                settings.permittedEntertainmentStartHour == hrs.first &&
+                                settings.permittedEntertainmentEndHour == hrs.second,
+                            onClick = {
+                                onUpdateSettings {
+                                    it.copy(
+                                        enforceEntertainmentTimeWindow = true,
+                                        permittedEntertainmentStartHour = hrs.first,
+                                        permittedEntertainmentEndHour = hrs.second
+                                    )
+                                }
+                            },
+                            label = { Text(lbl) }
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(strings.permOk) }
+        }
+    )
 }
 
 @Composable

@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -58,22 +59,8 @@ fun MorningMotivationCard(
     val dayOfYear = cal.get(Calendar.DAY_OF_YEAR)
     val (bnQuote, enQuote) = remember(dayOfYear) { OfflineHeadmasterBank.dailyMotivationPair(dayOfYear) }
 
-    val greeting = when (state.settings.uiLanguage) {
-        UiLanguage.ENGLISH -> when {
-            hour < 12 -> "Good Morning"
-            hour < 17 -> "Good Afternoon"
-            else -> "Good Evening"
-        }
-        UiLanguage.BANGLA -> when {
-            hour < 12 -> "শুভ সকাল"
-            hour < 17 -> "শুভ দুপুর"
-            else -> "শুভ সন্ধ্যা"
-        }
-        UiLanguage.BANGLISH -> when {
-            hour < 12 -> "শুভ সকাল! Good Morning"
-            hour < 17 -> "শুভ দুপুর! Focus Time"
-            else -> "শুভ সন্ধ্যা! Evening Review"
-        }
+    val greeting = remember(hour, state.settings.uiLanguage) {
+        unifiedTimeGreeting(hour, state.settings.uiLanguage)
     }
 
     val rankLabel = when {
@@ -83,17 +70,16 @@ fun MorningMotivationCard(
         else -> "Recruit"
     }
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = palette.card),
+    CommandGlassCard(
+        borderColor = palette.amberWarning.copy(alpha = 0.35f),
+        cornerRadius = 15.dp,
+        contentPadding = PaddingValues(12.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, palette.tealPrimary.copy(alpha = 0.38f), RoundedCornerShape(18.dp))
             .testTag("morning_motivation_card")
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -128,7 +114,7 @@ fun MorningMotivationCard(
                     text = if (state.settings.uiLanguage == UiLanguage.ENGLISH) enQuote else bnQuote,
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.textSecondary,
-                    maxLines = 2,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -156,6 +142,9 @@ fun MorningMotivationCard(
 fun DailyRoutineProgressCard(
     blocks: List<ScheduleBlockEntity>,
     activeBlock: ScheduleBlockEntity?,
+    nowMillis: Long = System.currentTimeMillis(),
+    uiLang: UiLanguage = UiLanguage.ENGLISH,
+    onToggleRoutineDoneToday: (ScheduleBlockEntity) -> Unit = {},
     onOpenRoutineClick: () -> Unit
 ) {
     val palette = LocalFocusPalette.current
@@ -164,11 +153,19 @@ fun DailyRoutineProgressCard(
     val totalCount = blocks.size
     val doneCount = blocks.count { it.completedDateKey == todayKey }
     val progress = if (totalCount == 0) 0f else doneCount.toFloat() / totalCount.toFloat()
-    val accent = if (doneCount == totalCount && totalCount > 0) palette.emeraldSuccess else palette.blueSecondary
+    val accent = if (doneCount == totalCount && totalCount > 0) palette.emeraldSuccess else palette.tealPrimary
+
+    val cal = remember(nowMillis) { Calendar.getInstance().apply { timeInMillis = nowMillis } }
+    val nowMins = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+    val displayBlock = activeBlock ?: blocks.firstOrNull { (it.startHour * 60 + it.startMinute) > nowMins } ?: blocks.firstOrNull()
+    val isLiveNow = activeBlock != null
+    val minsLeft = if (activeBlock != null) ((activeBlock.endHour * 60 + activeBlock.endMinute) - nowMins).coerceAtLeast(1) else 0
 
     CommandGlassCard(
         onClick = onOpenRoutineClick,
-        borderColor = accent.copy(alpha = 0.38f),
+        borderColor = if (isLiveNow) accent else palette.outline.copy(alpha = 0.55f),
+        cornerRadius = 15.dp,
+        contentPadding = PaddingValues(12.dp),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("dashboard_routine_progress_card")
@@ -179,10 +176,10 @@ fun DailyRoutineProgressCard(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             CompactIconBadge(
-                icon = Icons.Default.Alarm,
+                icon = if (displayBlock != null) routineBlockIcon(displayBlock.blockType) else Icons.Default.Alarm,
                 accent = accent,
-                sizeDp = 38,
-                iconSizeDp = 20
+                sizeDp = 40,
+                iconSizeDp = 21
             )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(
@@ -191,40 +188,85 @@ fun DailyRoutineProgressCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = strings.dailyRoutineAlarms,
+                        text = strings.tabRoutine,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.textSecondary
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (isLiveNow) {
+                            StatusPill(
+                                text = "${strings.nowHappeningLabel} • ${strings.minLeftFormat.format(minsLeft)}",
+                                accent = palette.tealPrimary
+                            )
+                        }
+                        StatusPill(text = "$doneCount/$totalCount", accent = accent)
+                    }
+                }
+                if (displayBlock != null) {
+                    Text(
+                        text = localizedRoutineTitle(displayBlock, uiLang),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
+                        overflow = TextOverflow.Ellipsis
                     )
-                    StatusPill(
-                        text = "$doneCount/$totalCount",
-                        accent = accent
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconTagChip(
+                            icon = Icons.Default.Schedule,
+                            label = "${formatTime12h(displayBlock.startHour, displayBlock.startMinute)} – ${formatTime12h(displayBlock.endHour, displayBlock.endMinute)}",
+                            accent = palette.blueSecondary
+                        )
+                        Text(
+                            text = "${strings.fullTimelineBtn} ▸",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = palette.tealPrimary,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
                 LinearProgressIndicator(
                     progress = { progress.coerceIn(0f, 1f) },
                     color = accent,
-                    trackColor = palette.outline,
+                    trackColor = palette.outline.copy(alpha = 0.35f),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(6.dp)
+                        .height(4.5.dp)
                         .clip(RoundedCornerShape(3.dp))
                 )
             }
+            if (displayBlock != null) {
+                androidx.compose.material3.Checkbox(
+                    checked = displayBlock.completedDateKey == todayKey,
+                    onCheckedChange = { onToggleRoutineDoneToday(displayBlock) },
+                    modifier = Modifier.testTag("dashboard_routine_quick_check")
+                )
+            }
         }
-        if (activeBlock != null) {
-            IconTagChip(
-                icon = Icons.Default.Schedule,
-                label = "${activeBlock.title} • %02d:%02d–%02d:%02d".format(
-                    activeBlock.startHour,
-                    activeBlock.startMinute,
-                    activeBlock.endHour,
-                    activeBlock.endMinute
-                ),
-                accent = palette.tealPrimary
-            )
-        }
+    }
+}
+
+internal fun unifiedTimeGreeting(hourOfDay: Int, lang: UiLanguage): String = when (lang) {
+    UiLanguage.BANGLA -> when (hourOfDay) {
+        in 5..11 -> "শুভ সকাল"
+        in 12..16 -> "শুভ দুপুর"
+        in 17..20 -> "শুভ সন্ধ্যা"
+        else -> "শুভ রাত্রি"
+    }
+    UiLanguage.BANGLISH -> when (hourOfDay) {
+        in 5..11 -> "Good Morning"
+        in 12..16 -> "Good Afternoon"
+        in 17..20 -> "Good Evening"
+        else -> "Good Night"
+    }
+    UiLanguage.ENGLISH -> when (hourOfDay) {
+        in 5..11 -> "Good Morning"
+        in 12..16 -> "Good Afternoon"
+        in 17..20 -> "Good Evening"
+        else -> "Good Night"
     }
 }
