@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.PlayCircle
@@ -73,6 +74,7 @@ import com.example.ui.components.CommandGlassCard
 import com.example.ui.components.CommandPrimaryButton
 import com.example.ui.components.CommandTonalButton
 import com.example.ui.components.CompactIconBadge
+import com.example.ui.components.FOCUS_MASTER_WEBSITE_URL
 import com.example.ui.components.FixedScreenHeader
 import com.example.ui.components.StatusPill
 import com.example.ui.i18n.LocalAppStrings
@@ -395,8 +397,23 @@ fun AboutAndDeveloperSection(
             AboutInfoRow(strings.helpAboutAppLabel, "Focus Master")
             AboutInfoRow(strings.helpAboutVersionLabel, "${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})")
             AboutInfoRow(strings.helpAboutDevLabel, DEV_NAME)
+            AboutInfoRow("Website", "focusmaster.vercel.app")
             AboutInfoRow(strings.helpAboutPhilosophyLabel, strings.helpAboutPhilosophyValue)
             AboutInfoRow(strings.helpAboutPrivacyLabel, strings.helpAboutPrivacyValue)
+            CommandTonalButton(
+                text = when (uiLanguage) {
+                    UiLanguage.BANGLA -> "অফিসিয়াল ওয়েবসাইট ভিজিট করুন"
+                    UiLanguage.BANGLISH -> "Official Website Visit Korun"
+                    UiLanguage.ENGLISH -> "Visit Official Website"
+                },
+                icon = Icons.Default.Language,
+                accent = palette.tealPrimary,
+                onClick = { openExternalUrl(FOCUS_MASTER_WEBSITE_URL) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp)
+                    .testTag("about_official_website_btn")
+            )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

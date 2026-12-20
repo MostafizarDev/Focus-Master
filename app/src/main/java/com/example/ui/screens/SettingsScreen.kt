@@ -1519,9 +1519,9 @@ fun SettingsScreen(
             UiLanguage.ENGLISH -> "Share Focus Master"
         }
         val dlgDesc = when (settings.uiLanguage) {
-            UiLanguage.BANGLA -> "অ্যাপটি এখনো Play Store-এ নেই — তাই সরাসরি APK ফাইল অথবা ইনভাইট মেসেজ পাঠাতে পারবেন।"
-            UiLanguage.BANGLISH -> "App-ta ekhono Play Store-e nei — tai direct APK file ba invite message pathate parben."
-            UiLanguage.ENGLISH -> "Since the app isn't on Play Store yet, you can send the installed APK file directly or share an invite message."
+            UiLanguage.BANGLA -> "অফিসিয়াল ওয়েবসাইট ও ডাউনলোড লিংক (focusmaster.vercel.app) অথবা সরাসরি APK ফাইল শেয়ার করতে পারবেন।"
+            UiLanguage.BANGLISH -> "Official website o download link (focusmaster.vercel.app) ba direct APK file share korte parben."
+            UiLanguage.ENGLISH -> "Share the official website & download link (focusmaster.vercel.app) or send the installed APK file directly."
         }
         val apkBtnLabel = when (settings.uiLanguage) {
             UiLanguage.BANGLA -> "APK ফাইল শেয়ার করুন"
@@ -1529,9 +1529,9 @@ fun SettingsScreen(
             UiLanguage.ENGLISH -> "Share APK File"
         }
         val msgBtnLabel = when (settings.uiLanguage) {
-            UiLanguage.BANGLA -> "ইনভাইট মেসেজ শেয়ার করুন"
-            UiLanguage.BANGLISH -> "Share Invite Message"
-            UiLanguage.ENGLISH -> "Share Invite Message"
+            UiLanguage.BANGLA -> "ওয়েবসাইট লিংক শেয়ার করুন"
+            UiLanguage.BANGLISH -> "Share Website Link"
+            UiLanguage.ENGLISH -> "Share Website Link"
         }
         AlertDialog(
             onDismissRequest = { if (!isPreparingApk) showShareDialog = false },

@@ -87,15 +87,17 @@ fun disciplineModeColor(mode: DisciplineMode): Color {
     }
 }
 
+const val FOCUS_MASTER_WEBSITE_URL = "https://focusmaster.vercel.app"
+
 fun shareFocusMasterApp(context: Context, language: UiLanguage) {
     val version = BuildConfig.VERSION_NAME
     val message = when (language) {
         UiLanguage.BANGLA ->
-            "Focus Master (v$version) — আমি এই অ্যাপটি দিয়ে প্রতিদিনের কাজ, ফোকাস টাইমার ও অপ্রয়োজনীয় অ্যাপ ব্লকিং এক জায়গায় সামলাই। চাইলে আমার কাছ থেকে APK নিয়ে ব্যবহার করে দেখুন!"
+            "Focus Master (v$version) — প্রতিদিনের কাজ, ফোকাস টাইমার, AI Coach ও অপ্রয়োজনীয় অ্যাপ ব্লকিং এক জায়গায়!\nবিস্তারিত দেখুন ও ডাউনলোড করুন: $FOCUS_MASTER_WEBSITE_URL"
         UiLanguage.BANGLISH ->
-            "Focus Master (v$version) — ami ei app diye daily kaj, focus timer ar distracting app blocking ek jaygay manage kori. Chaile amar kach theke APK niye try kore dekho!"
+            "Focus Master (v$version) — daily kaj, focus timer, AI Coach ar distracting app blocking ek jaygay!\nBistarito dekho o download koro: $FOCUS_MASTER_WEBSITE_URL"
         UiLanguage.ENGLISH ->
-            "Focus Master (v$version) — I use this app to manage daily tasks, focus sessions, and distracting app blocking in one place. Ask me for the APK if you want to try it!"
+            "Focus Master (v$version) — manage daily tasks, focus timer, AI Coach, and app blocking in one place!\nExplore features & download: $FOCUS_MASTER_WEBSITE_URL"
     }
     val chooserTitle = when (language) {
         UiLanguage.BANGLA -> "Focus Master শেয়ার করুন"

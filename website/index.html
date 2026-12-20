@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="bn" data-theme="MIDNIGHT_COMMANDER">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Focus Master — Discipline First, Entertainment Later</title>
+  <meta name="description" content="Focus Master — Android app for daily tasks, Pomodoro focus timer, routine voice alarms, AI Coach & Assistant, and strict app blocking. Developed by Mostafizar Rahman." />
+  <meta name="theme-color" content="#0D1B2A" />
+  <meta property="og:title" content="Focus Master — v2.3.0" />
+  <meta property="og:description" content="Daily tasks, focus timer, routine alarms, AI Coach & Assistant, and distracting app blocking — all in one disciplined Android command center." />
+  <meta property="og:image" content="assets/logo.jpg" />
+  <meta property="og:url" content="https://focusmaster.vercel.app" />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/jpeg" href="assets/logo.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="ambient-glow glow-1" aria-hidden="true"></div>
+  <div class="ambient-glow glow-2" aria-hidden="true"></div>
+
+  <!-- Sticky Header -->
+  <header class="site-header" id="top">
+    <div class="container header-inner">
+      <a href="#top" class="brand" aria-label="Focus Master Home">
+        <img src="assets/logo.jpg" alt="Focus Master Logo" class="brand-logo" />
+        <div class="brand-text">
+          <span class="brand-name">Focus Master</span>
+          <span class="brand-ver">v2.3.0</span>
+        </div>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a href="#features" data-i18n="navFeatures">ফিচার</a>
+        <a href="#screenshots" data-i18n="navScreens">স্ক্রিনশট</a>
+        <a href="#guide" data-i18n="navGuide">ব্যবহারবিধি</a>
+        <a href="#download" data-i18n="navDownload">ডাউনলোড</a>
+        <a href="#developer" data-i18n="navDev">ডেভেলপার</a>
+      </nav>
+
+      <div class="header-actions">
+        <button class="lang-toggle" id="langToggle" type="button" aria-label="Toggle Language">
+          <span class="lang-pill" data-lang="bn">বাংলা</span>
+          <span class="lang-pill" data-lang="en">EN</span>
+        </button>
+        <a href="#download" class="btn btn-sm btn-primary hide-xs" data-i18n="btnDownloadShort">APK</a>
+        <button class="mobile-menu-btn" id="mobileMenuBtn" type="button" aria-label="Menu" aria-expanded="false">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
+    </div>
+
+    <div class="mobile-nav" id="mobileNav" hidden>
+      <a href="#features" data-i18n="navFeatures">ফিচার</a>
+      <a href="#screenshots" data-i18n="navScreens">স্ক্রিনশট</a>
+      <a href="#guide" data-i18n="navGuide">ব্যবহারবিধি</a>
+      <a href="#ai-section" data-i18n="navAi">AI ও ভয়েস</a>
+      <a href="#download" data-i18n="navDownload">ডাউনলোড</a>
+      <a href="#developer" data-i18n="navDev">ডেভেলপার</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero Section -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-content">
+          <div class="hero-badge">
+            <span class="pulse-dot"></span>
+            <span data-i18n="heroBadge">আগে দায়িত্ব, পরে বিনোদন • Android App</span>
+          </div>
+
+          <h1 data-i18n="heroTitle">আপনার প্রতিদিনের কাজ, ফোকাস ও শৃঙ্খলার <span class="gradient-text">একমাত্র কমান্ড সেন্টার</span></h1>
+
+          <p class="hero-subtitle" data-i18n="heroSubtitle">
+            Focus Master আপনাকে অপ্রয়োজনীয় অ্যাপ ও সোশ্যাল মিডিয়ার আসক্তি থেকে বাঁচিয়ে রাখে। এতে আছে Pomodoro ফোকাস টাইমার, ভয়েস অ্যালার্ম রুটিন, কড়া AI Coach, স্মার্ট AI Assistant, ডেইলি লিমিট ও Ironclad লক।
+          </p>
+
+          <div class="hero-cta">
+            <a href="#download" class="btn btn-primary btn-lg" id="heroDownloadBtn">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span data-i18n="heroBtnDownload">APK ডাউনলোড করুন (v2.3.0)</span>
+            </a>
+            <a href="#screenshots" class="btn btn-secondary btn-lg">
+              <span data-i18n="heroBtnExplore">অ্যাপের সব পেজ দেখুন</span>
+            </a>
+          </div>
+
+          <div class="hero-stats">
+            <div class="stat-item">
+              <strong>7</strong>
+              <span data-i18n="statThemes">কালার থিম</span>
+            </div>
+            <div class="stat-item">
+              <strong>4</strong>
+              <span data-i18n="statModes">ডিসিপ্লিন মোড</span>
+            </div>
+            <div class="stat-item">
+              <strong>2</strong>
+              <span data-i18n="statAi">AI মোড (Coach + Assistant)</span>
+            </div>
+            <div class="stat-item">
+              <strong>100%</strong>
+              <span data-i18n="statFree">ফ্রি ও অ্যাড-ফ্রি</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Interactive App Phone Preview -->
+        <div class="hero-visual">
+          <div class="phone-frame hero-phone">
+            <div class="phone-notch"></div>
+            <div class="phone-screen">
+              <div class="mock-header">
+                <div class="mock-brand">
+                  <img src="assets/logo.jpg" alt="" />
+                  <div>
+                    <strong>Focus Master</strong>
+                    <small data-i18n="mockGreeting">শুভ সন্ধ্যা, Mostafizar</small>
+                  </div>
+                </div>
+                <span class="mock-avatar-ring" id="heroModeRing">M</span>
+              </div>
+
+              <div class="mock-banner">
+                <img src="assets/banner.jpg" alt="Focus Master Atmosphere" />
+                <div class="mock-banner-overlay">
+                  <span class="mock-pill" id="heroModePill">STRICT MODE</span>
+                  <strong data-i18n="mockFocusScore">আজকের ফোকাস স্কোর</strong>
+                  <div class="mock-score-row">
+                    <span class="mock-score-num">86</span>
+                    <span class="mock-score-sub">/ 100 • 🔥 12 <span data-i18n="mockStreak">দিন স্ট্রিক</span></span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mock-cards">
+                <div class="mock-mini-card">
+                  <span class="mini-label" data-i18n="mockFocusTime">আজকের ফোকাস</span>
+                  <strong>2h 40m</strong>
+                  <div class="mini-bar"><span style="width:74%"></span></div>
+                </div>
+                <div class="mock-mini-card">
+                  <span class="mini-label" data-i18n="mockBlocked">ব্লক করা হয়েছে</span>
+                  <strong class="text-crimson">14x</strong>
+                  <small data-i18n="mockSaved">সময় বেঁচেছে</small>
+                </div>
+              </div>
+
+              <div class="mock-mode-switcher">
+                <button type="button" class="mode-dot-btn" data-mode="NORMAL" title="Normal">N</button>
+                <button type="button" class="mode-dot-btn active" data-mode="STRICT" title="Strict">S</button>
+                <button type="button" class="mode-dot-btn" data-mode="DEEP_FOCUS" title="Deep Focus">D</button>
+                <button type="button" class="mode-dot-btn" data-mode="IRONCLAD" title="Ironclad">I</button>
+              </div>
+              <p class="mock-hint" data-i18n="mockHint">উপরের মোড বাটনে ক্লিক করে রিং-কালার প্রিভিউ দেখুন</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live Theme Preview Bar -->
+    <section class="theme-bar-section">
+      <div class="container">
+        <div class="theme-bar-card">
+          <div>
+            <h3 data-i18n="themeBarTitle">অ্যাপের ৭টি কালার থিম এই পেজেই টেস্ট করুন</h3>
+            <p data-i18n="themeBarDesc">Focus Master অ্যাপের আসল কালার প্যালেট দিয়ে তৈরি — পছন্দমতো থিমে ক্লিক করুন।</p>
+          </div>
+          <div class="theme-swatches" id="themeSwatches" role="group" aria-label="Theme Switcher"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Discipline Modes Strip -->
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-tag" data-i18n="modesTag">ডিসিপ্লিন সিস্টেম</span>
+          <h2 data-i18n="modesTitle">৪টি শক্তিশালী ডিসিপ্লিন মোড</h2>
+          <p data-i18n="modesSub">কাজের গুরুত্ব অনুযায়ী নরমাল থেকে শুরু করে কঠোরতম Ironclad লক বেছে নিন।</p>
+        </div>
+
+        <div class="modes-grid">
+          <article class="mode-card" style="--mode-accent: var(--teal)">
+            <div class="mode-icon">🟢</div>
+            <h3>Normal</h3>
+            <p data-i18n="modeNormalDesc">হালকা রিমাইন্ডার ও নমনীয় ফোকাস গাইড। নতুন শুরু করার জন্য সেরা।</p>
+          </article>
+          <article class="mode-card" style="--mode-accent: var(--blue)">
+            <div class="mode-icon">🔵</div>
+            <h3>Strict</h3>
+            <p data-i18n="modeStrictDesc">বাধ্যতামূলক কাজ শেষ না হলে বিনোদন অ্যাপে তাৎক্ষণিক ব্লক ও কড়া সতর্কবার্তা।</p>
+          </article>
+          <article class="mode-card" style="--mode-accent: var(--amber)">
+            <div class="mode-icon">🟠</div>
+            <h3>Deep Focus</h3>
+            <p data-i18n="modeDeepDesc">গভীর মনোযোগে পড়াশোনা বা অফিসের কাজের জন্য সোশ্যাল মিডিয়া পুরোপুরি বন্ধ।</p>
+          </article>
+          <article class="mode-card" style="--mode-accent: var(--crimson)">
+            <div class="mode-icon">🔴</div>
+            <h3>Ironclad</h3>
+            <p data-i18n="modeIroncladDesc">নির্ধারিত সময় বা জরুরি কাজ শেষ না হওয়া পর্যন্ত হার্ড লক — কোনো অজুহাত নয়।</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features Section -->
+    <section class="section section-alt" id="features">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-tag" data-i18n="featTag">মূল ফিচারসমূহ</span>
+          <h2 data-i18n="featTitle">একটি অ্যাপেই সব প্রোডাক্টিভিটি টুলস</h2>
+          <p data-i18n="featSub">আপনার সময় বাঁচাতে ও অভ্যাস গড়তে Focus Master-এ যা যা থাকছে:</p>
+        </div>
+
+        <div class="features-grid" id="featuresGrid"></div>
+      </div>
+    </section>
+
+    <!-- Screenshots Gallery (All Pages) -->
+    <section class="section" id="screenshots">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-tag" data-i18n="screenTag">অ্যাপ গ্যালারি</span>
+          <h2 data-i18n="screenTitle">অ্যাপের প্রতিটি পেজ দেখে নিন</h2>
+          <p data-i18n="screenSub">যে কোনো স্ক্রিনশটে ক্লিক করে বড় করে দেখুন। রিয়েল স্ক্রিনশট <code>screenshots/</code> ফোল্ডারে রাখলে স্বয়ংক্রিয়ভাবে এখানে দেখাবে।</p>
+        </div>
+
+        <div class="filter-tabs" id="screenFilterTabs" role="tablist">
+          <button class="filter-tab active" data-filter="all" data-i18n="filterAll">সব পেজ</button>
+          <button class="filter-tab" data-filter="core" data-i18n="filterCore">হোম ও ফোকাস</button>
+          <button class="filter-tab" data-filter="plan" data-i18n="filterPlan">টাস্ক ও রুটিন</button>
+          <button class="filter-tab" data-filter="ai" data-i18n="filterAi">AI ও ব্লকার</button>
+          <button class="filter-tab" data-filter="more" data-i18n="filterMore">রিপোর্ট ও সেটিংস</button>
+        </div>
+
+        <div class="screenshots-grid" id="screenshotsGrid"></div>
+      </div>
+    </section>
+
+    <!-- AI Coach vs Assistant & Voice Section -->
+    <section class="section section-alt" id="ai-section">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-tag" data-i18n="aiTag">স্মার্ট AI ও পার্সোনালাইজড ভয়েস</span>
+          <h2 data-i18n="aiTitle">AI Coach বনাম AI Assistant কীভাবে কাজ করে</h2>
+          <p data-i18n="aiSub">দুটি আলাদা AI মোড ও আপনার নাম ধরে কথা বলার সুবিধা (Google নাম অথবা নিজের ডাকনাম)।</p>
+        </div>
+
+        <div class="compare-grid">
+          <div class="compare-card compare-coach">
+            <div class="compare-badge">🎯 Coach Mode</div>
+            <h3 data-i18n="coachCardTitle">কড়া হেডমাস্টার ও অ্যাপ কন্ট্রোলার</h3>
+            <ul data-i18n-list="coachBullets"></ul>
+          </div>
+          <div class="compare-card compare-assistant">
+            <div class="compare-badge">🤖 Assistant Mode</div>
+            <h3 data-i18n="assistantCardTitle">অ্যাপের বাইরের কাজের পার্সোনাল সহকারী</h3>
+            <ul data-i18n-list="assistantBullets"></ul>
+          </div>
+        </div>
+
+        <div class="voice-callout">
+          <div>
+            <h4 data-i18n="voiceBoxTitle">🎙️ নাম ও ভয়েস কাস্টমাইজেশন</h4>
+            <p data-i18n="voiceBoxDesc">
+              <strong>Settings → AI Coach, Assistant & Voice</strong> থেকে আপনার ডাকনাম (যেমন: <em>Mostafizar</em> বা <em>Fizar</em>), ভাষা (বাংলা / English / বাংলিশ), <strong>AI Natural Voice</strong>, Voice Style, পুরুষ/মহিলা ভয়েস, স্পিড এবং ভলিউম সহজেই পরিবর্তন করতে পারবেন।
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Step by Step Guide -->
+    <section class="section" id="guide">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-tag" data-i18n="guideTag">ধাপে ধাপে গাইড</span>
+          <h2 data-i18n="guideTitle">কীভাবে ইনস্টল ও ব্যবহার করবেন</h2>
+          <p data-i18n="guideSub">মাত্র ৬টি সহজ ধাপে শুরু করুন আপনার ডিসিপ্লিনড জার্নি।</p>
+        </div>
+
+        <div class="steps-grid" id="stepsGrid"></div>
+      </div>
+    </section>
+
+    <!-- Download Section -->
+    <section class="section section-alt" id="download">
+      <div class="container">
+        <div class="download-card">
+          <div class="download-info">
+            <img src="assets/logo.jpg" alt="Focus Master" class="download-logo" />
+            <div>
+              <span class="section-tag" data-i18n="dlTag">ফ্রি Android ডাউনলোড</span>
+              <h2 data-i18n="dlTitle">Focus Master v2.3.0 ডাউনলোড করুন</h2>
+              <p data-i18n="dlDesc">হালকা, নিরাপদ, অ্যাড-ফ্রি এবং অফলাইন ও ক্লাউড ব্যাকআপ সুবিধাযুক্ত। যে কোনো Android 7.0+ ফোনে সহজেই চলবে।</p>
+              <div class="dl-meta">
+                <span>📦 v2.3.0 (Build 5)</span>
+                <span>🤖 Android 7.0+</span>
+                <span>🛡️ No Ads</span>
+                <span>🌐 focusmaster.vercel.app</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="download-actions">
+            <a href="#download" class="btn btn-primary btn-lg btn-block" id="directDownloadBtn">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span data-i18n="dlBtnPrimary">সরাসরি APK ডাউনলোড করুন</span>
+            </a>
+            <button type="button" class="btn btn-secondary btn-block" id="copySiteLinkBtn">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              <span data-i18n="dlBtnCopy">ওয়েবসাইট লিংক কপি করুন</span>
+            </button>
+          </div>
+
+          <details class="install-help">
+            <summary data-i18n="dlHelpTitle">APK ইনস্টল করতে সমস্যা হলে ক্লিক করুন</summary>
+            <p data-i18n="dlHelpBody">
+              ১. ডাউনলোড করা <code>FocusMaster.apk</code> ফাইলে ট্যাপ করুন। ২. ব্রাউজার বা ফাইল ম্যানেজার অনুমতি চাইলে <strong>"Allow from this source"</strong> অন করুন। ৩. <strong>Install</strong> চাপুন। ৪. Play Protect সতর্কবার্তা দিলে <strong>"More details → Install anyway"</strong> দিন (এটি এখনো Play Store-এ পাবলিশ করা হয়নি বলেই এই বার্তা দেখায়)।
+            </p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- Developer & Contact Section -->
+    <section class="section" id="developer">
+      <div class="container">
+        <div class="dev-card">
+          <div class="dev-profile">
+            <div class="dev-avatar-wrap">
+              <img src="assets/developer.jpg" alt="Mostafizar Rahman" class="dev-avatar" />
+            </div>
+            <div>
+              <span class="section-tag" data-i18n="devTag">ডেভেলপার ও যোগাযোগ</span>
+              <h3>Mostafizar Rahman</h3>
+              <p data-i18n="devBio">Focus Master-এর নির্মাতা ও ডিজাইনার। কোনো প্রশ্ন, মতামত বা নতুন ফিচার রিকোয়েস্ট থাকলে নিচের যে কোনো মাধ্যমে সরাসরি যোগাযোগ করুন।</p>
+            </div>
+          </div>
+
+          <div class="dev-links-row">
+            <a href="https://t.me/mostafizarfiz" target="_blank" rel="noopener noreferrer" class="dev-link-btn dev-tg">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M9.78 18.65l.28-4.23 7.68-6.92c.34-.31-.07-.46-.52-.19L7.74 13.3 3.64 12c-.88-.25-.89-.86.2-1.3l15.97-6.16c.73-.33 1.43.18 1.15 1.3l-2.72 12.81c-.19.91-.74 1.13-1.5.71L12.6 16.3l-1.99 1.93c-.23.23-.42.42-.83.42z"/></svg>
+              <span>Telegram</span>
+            </a>
+            <a href="https://wa.me/mostafizar.fiz" target="_blank" rel="noopener noreferrer" class="dev-link-btn dev-wa">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12.04,2C6.58,2 2.13,6.45 2.13,11.91C2.13,13.66 2.59,15.36 3.45,16.86L2.05,22L7.3,20.62C8.75,21.41 10.38,21.83 12.04,21.83C17.5,21.83 21.95,17.38 21.95,11.92C21.95,9.27 20.92,6.78 19.05,4.91C17.18,3.03 14.69,2 12.04,2M12.05,3.67C14.25,3.67 16.31,4.53 17.87,6.09C19.42,7.65 20.28,9.72 20.28,11.92C20.28,16.46 16.58,20.15 12.04,20.15C10.56,20.15 9.11,19.76 7.85,19L7.55,18.83L4.43,19.65L5.26,16.61L5.06,16.29C4.24,15 3.8,13.47 3.8,11.91C3.81,7.37 7.5,3.67 12.05,3.67M8.53,7.33C8.37,7.33 8.1,7.39 7.87,7.64C7.65,7.89 7,8.5 7,9.71C7,10.93 7.89,12.1 8,12.27C8.14,12.44 9.76,14.94 12.25,16C12.84,16.27 13.3,16.42 13.66,16.53C14.25,16.72 14.79,16.69 15.22,16.63C15.7,16.56 16.68,16.03 16.89,15.45C17.1,14.87 17.1,14.38 17.04,14.27C16.97,14.17 16.81,14.11 16.56,14C16.31,13.86 15.09,13.26 14.87,13.18C14.64,13.1 14.5,13.06 14.31,13.3C14.15,13.55 13.67,14.11 13.53,14.27C13.38,14.44 13.24,14.46 13,14.34C12.74,14.21 11.94,13.95 11,13.11C10.26,12.45 9.77,11.64 9.62,11.39C9.5,11.15 9.61,11 9.73,10.89C9.84,10.78 10,10.6 10.1,10.45C10.23,10.31 10.27,10.2 10.35,10.04C10.43,9.87 10.39,9.73 10.33,9.61C10.27,9.5 9.77,8.26 9.56,7.77C9.36,7.29 9.16,7.35 9,7.34C8.86,7.34 8.7,7.33 8.53,7.33Z"/></svg>
+              <span>WhatsApp</span>
+            </a>
+            <a href="https://linktr.ee/mostafizarfiz" target="_blank" rel="noopener noreferrer" class="dev-link-btn dev-lt">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+              <span>Linktree</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="assets/logo.jpg" alt="Focus Master" />
+        <span>Focus Master © 2026 • Mostafizar Rahman</span>
+      </div>
+      <div class="footer-links">
+        <button type="button" class="link-btn" id="openPrivacyBtn" data-i18n="footerPrivacy">Privacy Policy</button>
+        <button type="button" class="link-btn" id="openTermsBtn" data-i18n="footerTerms">Terms of Use</button>
+        <a href="https://focusmaster.vercel.app">focusmaster.vercel.app</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Screenshot Lightbox Modal -->
+  <div class="modal-backdrop" id="lightboxModal" hidden>
+    <div class="lightbox-content">
+      <button type="button" class="modal-close" id="closeLightboxBtn" aria-label="Close">✕</button>
+      <div id="lightboxBody"></div>
+      <div class="lightbox-caption">
+        <h4 id="lightboxTitle"></h4>
+        <p id="lightboxDesc"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Legal Modal -->
+  <div class="modal-backdrop" id="legalModal" hidden>
+    <div class="legal-content">
+      <button type="button" class="modal-close" id="closeLegalBtn" aria-label="Close">✕</button>
+      <h3 id="legalTitle"></h3>
+      <div id="legalBody" class="legal-body"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="script.js"></script>
+</body>
+</html>
