@@ -50,7 +50,8 @@ import java.util.Calendar
 fun MorningMotivationCard(
     state: MainUiState,
     nowMillis: Long,
-    onPlayMotivation: () -> Unit
+    onPlayMotivation: () -> Unit,
+    userName: String = ""
 ) {
     val palette = LocalFocusPalette.current
     val strings = LocalAppStrings.current
@@ -59,8 +60,8 @@ fun MorningMotivationCard(
     val dayOfYear = cal.get(Calendar.DAY_OF_YEAR)
     val (bnQuote, enQuote) = remember(dayOfYear) { OfflineHeadmasterBank.dailyMotivationPair(dayOfYear) }
 
-    val greeting = remember(hour, state.settings.uiLanguage) {
-        unifiedTimeGreeting(hour, state.settings.uiLanguage)
+    val greeting = remember(hour, state.settings.uiLanguage, userName) {
+        unifiedTimeGreeting(hour, state.settings.uiLanguage, userName)
     }
 
     val rankLabel = when {
@@ -250,23 +251,31 @@ fun DailyRoutineProgressCard(
     }
 }
 
-internal fun unifiedTimeGreeting(hourOfDay: Int, lang: UiLanguage): String = when (lang) {
-    UiLanguage.BANGLA -> when (hourOfDay) {
-        in 5..11 -> "শুভ সকাল"
-        in 12..16 -> "শুভ দুপুর"
-        in 17..20 -> "শুভ সন্ধ্যা"
-        else -> "শুভ রাত্রি"
+internal fun unifiedTimeGreeting(
+    hourOfDay: Int,
+    lang: UiLanguage,
+    userName: String = ""
+): String {
+    val base = when (lang) {
+        UiLanguage.BANGLA -> when (hourOfDay) {
+            in 5..11 -> "শুভ সকাল"
+            in 12..16 -> "শুভ দুপুর"
+            in 17..20 -> "শুভ সন্ধ্যা"
+            else -> "শুভ রাত্রি"
+        }
+        UiLanguage.BANGLISH -> when (hourOfDay) {
+            in 5..11 -> "Good Morning"
+            in 12..16 -> "Good Afternoon"
+            in 17..20 -> "Good Evening"
+            else -> "Good Night"
+        }
+        UiLanguage.ENGLISH -> when (hourOfDay) {
+            in 5..11 -> "Good Morning"
+            in 12..16 -> "Good Afternoon"
+            in 17..20 -> "Good Evening"
+            else -> "Good Night"
+        }
     }
-    UiLanguage.BANGLISH -> when (hourOfDay) {
-        in 5..11 -> "Good Morning"
-        in 12..16 -> "Good Afternoon"
-        in 17..20 -> "Good Evening"
-        else -> "Good Night"
-    }
-    UiLanguage.ENGLISH -> when (hourOfDay) {
-        in 5..11 -> "Good Morning"
-        in 12..16 -> "Good Afternoon"
-        in 17..20 -> "Good Evening"
-        else -> "Good Night"
-    }
+    val cleanName = userName.trim()
+    return if (cleanName.isNotEmpty()) "$base, $cleanName" else base
 }

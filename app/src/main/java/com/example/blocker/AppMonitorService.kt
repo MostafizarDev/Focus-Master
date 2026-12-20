@@ -253,21 +253,29 @@ class AppMonitorService : Service() {
                                 if (blockedItem != null) {
                                     db.blockedAppDao().incrementBlockCount(foregroundPkg, now)
                                 }
+                                val googleName = runCatching {
+                                    com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.displayName
+                                }.getOrNull()
+                                val userName = OfflineHeadmasterBank.resolveUserFirstName(
+                                    preferredName = settings.preferredUserName,
+                                    googleDisplayName = googleName
+                                )
                                 val spoken = when (trigger) {
                                     is BlockTrigger.PerAppLimit -> OfflineHeadmasterBank.dailyLimitWarning(
-                                        appLabel, trigger.usedMin, trigger.limitMin, settings.ttsLanguage
+                                        appLabel, trigger.usedMin, trigger.limitMin, settings.ttsLanguage, userName
                                     )
                                     is BlockTrigger.GlobalSocialLimit -> OfflineHeadmasterBank.dailyLimitWarning(
-                                        appLabel, trigger.usedMin, trigger.limitMin, settings.ttsLanguage
+                                        appLabel, trigger.usedMin, trigger.limitMin, settings.ttsLanguage, userName
                                     )
                                     is BlockTrigger.Ironclad, is BlockTrigger.AntiTamper ->
-                                        OfflineHeadmasterBank.ironcladBlockingWarning(appLabel, settings.ttsLanguage)
+                                        OfflineHeadmasterBank.ironcladBlockingWarning(appLabel, settings.ttsLanguage, userName)
                                     else -> OfflineHeadmasterBank.blockingWarning(
                                         appLabel = appLabel,
                                         language = settings.ttsLanguage,
                                         pendingCount = pendingCount,
                                         totalTaskCount = tasks.size,
-                                        timerActive = timerActive
+                                        timerActive = timerActive,
+                                        userName = userName
                                     )
                                 }
                                 ttsManager.speak(spoken, settings)

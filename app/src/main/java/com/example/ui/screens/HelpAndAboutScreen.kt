@@ -4,7 +4,8 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,7 +23,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.BatteryChargingFull
@@ -54,14 +54,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
+import com.example.R
 import com.example.blocker.EnforcementHealthEvaluator
 import com.example.model.UiLanguage
 import com.example.ui.components.AppWalkthroughTourDialog
@@ -310,20 +314,19 @@ fun AboutAndDeveloperSection(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(50.dp)
+                            .size(56.dp)
                             .clip(CircleShape)
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(palette.tealPrimary, palette.blueSecondary)
-                                )
-                            ),
+                            .border(2.dp, palette.blueSecondary.copy(alpha = 0.65f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = "MR",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = palette.onPrimaryAccent
+                        Image(
+                            painter = painterResource(id = R.drawable.img_developer_mostafizar),
+                            contentDescription = DEV_NAME,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .scale(1.08f)
+                                .clip(CircleShape)
                         )
                     }
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -363,7 +366,7 @@ fun AboutAndDeveloperSection(
                     )
                     DevContactChipButton(
                         label = "WhatsApp",
-                        icon = Icons.AutoMirrored.Filled.Chat,
+                        painter = painterResource(id = R.drawable.ic_whatsapp),
                         accent = palette.emeraldSuccess,
                         onClick = { openExternalUrl(DEV_WHATSAPP_URL) },
                         modifier = Modifier
@@ -598,10 +601,11 @@ private fun AboutInfoRow(label: String, value: String) {
 @Composable
 private fun DevContactChipButton(
     label: String,
-    icon: ImageVector,
     accent: Color,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    painter: Painter? = null
 ) {
     Surface(
         onClick = onClick,
@@ -617,12 +621,20 @@ private fun DevContactChipButton(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = accent,
-                modifier = Modifier.size(20.dp)
-            )
+            when {
+                painter != null -> Icon(
+                    painter = painter,
+                    contentDescription = label,
+                    tint = accent,
+                    modifier = Modifier.size(20.dp)
+                )
+                icon != null -> Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = accent,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,

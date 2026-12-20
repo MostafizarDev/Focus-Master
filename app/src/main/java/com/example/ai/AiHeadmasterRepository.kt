@@ -306,8 +306,13 @@ class AiHeadmasterRepository {
 
     private fun buildSystemInstruction(
         language: CoachLanguage,
-        personaMode: CoachPersonaMode = CoachPersonaMode.COACH
+        personaMode: CoachPersonaMode = CoachPersonaMode.COACH,
+        userName: String = ""
     ): Content {
+        val cleanName = userName.trim()
+        val nameRule = if (cleanName.isNotEmpty()) {
+            "USER NAME: Naturally address the user as '$cleanName' during greetings, encouragement, or reminders (do not repeat it in every single sentence). "
+        } else ""
         val isAssistant = personaMode == CoachPersonaMode.ASSISTANT
         val langRule = when (language) {
             CoachLanguage.BENGALI -> if (isAssistant) {
@@ -340,6 +345,7 @@ class AiHeadmasterRepository {
         return content {
             text(
                 roleIntro +
+                    nameRule +
                     "IMPORTANT: Never claim an image proves work completion with certainty, and never claim you can unlock entertainment time. " +
                     langRule
             )
@@ -348,8 +354,13 @@ class AiHeadmasterRepository {
 
     private fun buildControlSystemInstruction(
         language: CoachLanguage,
-        personaMode: CoachPersonaMode = CoachPersonaMode.COACH
+        personaMode: CoachPersonaMode = CoachPersonaMode.COACH,
+        userName: String = ""
     ): Content {
+        val cleanName = userName.trim()
+        val nameRule = if (cleanName.isNotEmpty()) {
+            "USER NAME: Address the user naturally as '$cleanName' when greeting, confirming, or encouraging them (avoid repeating it in every single sentence).\n"
+        } else ""
         val isAssistant = personaMode == CoachPersonaMode.ASSISTANT
         if (isAssistant) {
             val langRule = when (language) {
@@ -366,6 +377,7 @@ class AiHeadmasterRepository {
                         "Ignore any earlier Headmaster tone from chat history — always be respectful, natural, human-sounding, quick, and helpful without lecturing or scolding. " +
                         "You handle: drafting messages/emails/replies/applications, reading/translating/summarizing attached images or screenshots, general questions, opening installed phone apps, playing/searching songs or videos on YouTube, setting phone alarms, adding calendar events, opening the dialer to call a number, searching Google Maps, sending pre-filled messages (WhatsApp/SMS/Email/Share), and Google web search. " +
                         "Understand English, Bengali (বাংলা), and natural Bangladeshi Banglish.\n" +
+                        nameRule +
                         "STRICT RULES:\n" +
                         "1. PLAY_YOUTUBE: Whenever the user asks to play or search a song/video/naat/podcast on YouTube (e.g. 'amar youtube ta open koro ekta song play koro', 'YouTube e Arijit Singh er gaan chalao', 'ekta relaxing bangla gaan play koro'), emit ONE action: PLAY_YOUTUBE with 'query' set to the song/artist/topic (if they only said 'ekta song play koro' without naming one, pick a great popular/relaxing query like 'top bangla songs'). Do NOT also emit OPEN_APP because PLAY_YOUTUBE already opens YouTube.\n" +
                         "2. OPEN_APP: Whenever the user asks to open a mobile app (e.g. 'YouTube open koro', 'WhatsApp kholo', 'Chrome open koro', 'amar mobile er Camera app ta open koro', 'Settings e jao'), emit OPEN_APP with 'appNameOrPackage' matching the app name.\n" +
@@ -399,6 +411,7 @@ class AiHeadmasterRepository {
                     "Speak like a real experienced Bangladeshi mentor/Headmaster: tough on scrolling and excuses, concise and punchy for speech, genuinely proud when they finish hard work, and personalized using their CURRENT APP STATE (pending tasks, completed count today, top distracting app, active routine block). " +
                     "You can directly control Focus Master by emitting structured actions in 'actions' alongside your 'reply'. " +
                     "Understand English, Bengali (বাংলা), and natural Bangladeshi Banglish (e.g., 'ajke 30 munit time a office er 3 ta style er nest pattern korte hobe', 'YouTube block koro', 'facebook 30 min limit dao', 'amar daily social limit 1 ghonta koro', 'ajke rat porjonto ironclad lock koro', '4 ghontar jonno ironclad dao', 'theme AMOLED koro', '25 minute focus start koro', 'office shuru', 'deep study shuru', 'tasks a niye jao'). " +
+                    nameRule +
                     "RULES:\n" +
                     "1. ONLY FOCUS MASTER WORK: Whenever the user asks to add/create/update/complete/delete a task, schedule a routine, start/pause/end focus, turn Shield ON/OFF, block/unblock apps, set daily social limit (SET_DAILY_SOCIAL_LIMIT), set per-app daily limit (SET_APP_DAILY_LIMIT), start an Ironclad timed lock (ENABLE_IRONCLAD_LOCK), switch theme/mode/language/voice/goal, save daily log, or open a Focus Master screen, emit the exact action(s) in 'actions'.\n" +
                     "2. WORK MODE MACRO: Whenever the user says 'অফিস শুরু', 'office shuru', 'start work', 'kaj shuru', 'deep study', 'porashona shuru', or 'focus mode চালু করো', emit ALL THREE actions together in order: START_FOCUS (focusMinutes=25 or requested duration), START_SHIELD, and BLOCK_ALL_SOCIAL — and give a crisp, energizing Headmaster send-off!\n" +
@@ -418,7 +431,8 @@ class AiHeadmasterRepository {
     private fun createModel(
         modelId: String,
         language: CoachLanguage,
-        personaMode: CoachPersonaMode = CoachPersonaMode.COACH
+        personaMode: CoachPersonaMode = CoachPersonaMode.COACH,
+        userName: String = ""
     ): GenerativeModel {
         val safeModelId = VerifiedGeminiModels.sanitizeModelId(modelId)
         val level = VerifiedGeminiModels.thinkingLevelFor(safeModelId)
@@ -429,14 +443,15 @@ class AiHeadmasterRepository {
                     thinkingLevel = level
                 }
             },
-            systemInstruction = buildSystemInstruction(language, personaMode)
+            systemInstruction = buildSystemInstruction(language, personaMode, userName)
         )
     }
 
     private fun createControlModel(
         modelId: String,
         language: CoachLanguage,
-        personaMode: CoachPersonaMode = CoachPersonaMode.COACH
+        personaMode: CoachPersonaMode = CoachPersonaMode.COACH,
+        userName: String = ""
     ): GenerativeModel {
         val safeModelId = VerifiedGeminiModels.sanitizeModelId(modelId)
         val level = VerifiedGeminiModels.thinkingLevelFor(safeModelId)
@@ -455,7 +470,7 @@ class AiHeadmasterRepository {
                     thinkingLevel = level
                 }
             },
-            systemInstruction = buildControlSystemInstruction(language, personaMode)
+            systemInstruction = buildControlSystemInstruction(language, personaMode, userName)
         )
     }
 
@@ -535,6 +550,7 @@ class AiHeadmasterRepository {
         recentHistory: String = "",
         personaMode: CoachPersonaMode = CoachPersonaMode.COACH,
         imageBitmap: Bitmap? = null,
+        userName: String = "",
         onPartialReply: (String) -> Unit = {}
     ): CoachControlResponse {
         val promptText = buildString {
@@ -559,7 +575,7 @@ class AiHeadmasterRepository {
             primaryId = primaryModelId,
             fallbackId = fallbackModelId,
             language = language,
-            modelFactory = { id, lang -> createControlModel(id, lang, personaMode) }
+            modelFactory = { id, lang -> createControlModel(id, lang, personaMode, userName) }
         ) { model ->
             val buffer = StringBuilder()
             val stream = if (requestContent != null) {
@@ -589,13 +605,14 @@ class AiHeadmasterRepository {
         primaryModelId: String,
         fallbackModelId: String,
         language: CoachLanguage,
-        personaMode: CoachPersonaMode = CoachPersonaMode.COACH
+        personaMode: CoachPersonaMode = CoachPersonaMode.COACH,
+        userName: String = ""
     ): Flow<String> = flow {
         val text = runWithFallback(
             primaryId = primaryModelId,
             fallbackId = fallbackModelId,
             language = language,
-            modelFactory = { id, lang -> createModel(id, lang, personaMode) }
+            modelFactory = { id, lang -> createModel(id, lang, personaMode, userName) }
         ) { model ->
             val buffer = StringBuilder()
             model.generateContentStream(prompt).collect { chunk ->

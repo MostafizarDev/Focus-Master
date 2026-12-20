@@ -70,6 +70,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.coach.OfflineHeadmasterBank
 import com.example.data.local.ScheduleBlockEntity
 import com.example.data.local.TaskEntity
 import com.example.domain.EntertainmentUnlockState
@@ -131,9 +132,16 @@ fun DashboardScreen(
         }
     }
 
-    val (greeting, dateOnly) = remember(nowMillis, lang) {
+    val resolvedUserName = remember(state.settings.preferredUserName, syncUserProfile?.displayName) {
+        OfflineHeadmasterBank.resolveUserFirstName(
+            preferredName = state.settings.preferredUserName,
+            googleDisplayName = syncUserProfile?.displayName
+        )
+    }
+
+    val (greeting, dateOnly) = remember(nowMillis, lang, resolvedUserName) {
         val hour = Calendar.getInstance().apply { timeInMillis = nowMillis }.get(Calendar.HOUR_OF_DAY)
-        val greet = unifiedTimeGreeting(hour, lang)
+        val greet = unifiedTimeGreeting(hour, lang, resolvedUserName)
         val formatted = SimpleDateFormat("EEE, MMM dd", Locale.US).format(Date(nowMillis))
         greet to formatted
     }
@@ -693,7 +701,8 @@ fun DashboardScreen(
                 MorningMotivationCard(
                     state = state,
                     nowMillis = nowMillis,
-                    onPlayMotivation = onPlayDailyMotivation
+                    onPlayMotivation = onPlayDailyMotivation,
+                    userName = resolvedUserName
                 )
             }
         }

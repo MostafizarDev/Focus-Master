@@ -20,43 +20,59 @@ object OfflineHeadmasterBank {
         "Not five more minutes. Finish your priority task first, and enjoy your break guilt-free later."
     )
 
+    fun resolveUserFirstName(preferredName: String, googleDisplayName: String?): String {
+        val custom = preferredName.trim()
+        if (custom.isNotEmpty()) return custom
+        val firstFromGoogle = googleDisplayName
+            ?.trim()
+            ?.split(Regex("\\s+"))
+            ?.firstOrNull()
+            ?.trim()
+            .orEmpty()
+        return firstFromGoogle
+    }
+
     fun blockingWarning(
         appLabel: String,
         language: CoachLanguage,
         pendingCount: Int,
         totalTaskCount: Int = pendingCount,
-        timerActive: Boolean = false
+        timerActive: Boolean = false,
+        userName: String = ""
     ): String {
+        val name = userName.trim()
+        val enPrefix = if (name.isNotEmpty()) "$name, " else ""
+        val bnPrefix = if (name.isNotEmpty()) "$name, " else ""
         return when (language) {
             CoachLanguage.BENGALI -> when {
                 timerActive ->
-                    "এখন ফোকাস সেশন চলছে। টাইমার শেষ না হওয়া পর্যন্ত $appLabel বন্ধ থাকবে। মনোযোগ দিয়ে কাজটা শেষ করো।"
+                    "${bnPrefix}এখন ফোকাস সেশন চলছে। টাইমার শেষ না হওয়া পর্যন্ত $appLabel বন্ধ থাকবে। মনোযোগ দিয়ে কাজটা শেষ করো।"
                 pendingCount > 0 ->
-                    "আবার কি $appLabel দেখতে এলে? তোমার $pendingCount টা কাজ এখনো বাকি আছে। চলো, আগে কাজগুলো শেষ করি।"
+                    "${bnPrefix}আবার কি $appLabel দেখতে এলে? তোমার $pendingCount টা কাজ এখনো বাকি আছে। চলো, আগে কাজগুলো শেষ করি।"
                 totalTaskCount == 0 ->
-                    "আজ এখনো কোনো কাজ যোগ করা হয়নি আর ফোকাস মিনিটও জমা হয়নি। আগে একটা কাজ শেষ করো অথবা ফোকাস সেশন চালাও।"
+                    "${bnPrefix}আজ এখনো কোনো কাজ যোগ করা হয়নি আর ফোকাস মিনিটও জমা হয়নি। আগে একটা কাজ শেষ করো অথবা ফোকাস সেশন চালাও।"
                 else ->
-                    "এই মুহূর্তে $appLabel ব্যবহারের অনুমতি নেই। তোমার বিনোদনের সময় বা নির্ধারিত ঘণ্টা দেখে নাও।"
+                    "${bnPrefix}এই মুহূর্তে $appLabel ব্যবহারের অনুমতি নেই। তোমার বিনোদনের সময় বা নির্ধারিত ঘণ্টা দেখে নাও।"
             }
             CoachLanguage.ENGLISH -> when {
                 timerActive ->
-                    "Your Focus Session is running right now. $appLabel stays paused until the timer ends."
+                    "${enPrefix}your Focus Session is running right now. $appLabel stays paused until the timer ends."
                 pendingCount > 0 ->
-                    "Back on $appLabel? You still have $pendingCount unfinished task(s). Let's knock them out first."
+                    "${enPrefix}back on $appLabel? You still have $pendingCount unfinished task(s). Let's knock them out first."
                 totalTaskCount == 0 ->
-                    "No tasks added and zero focus minutes logged yet today. Finish a task or a Focus Session first."
+                    "${enPrefix}no tasks added and zero focus minutes logged yet today. Finish a task or a Focus Session first."
                 else ->
-                    "$appLabel is currently locked. Check your earned reward minutes or evening schedule."
+                    "${enPrefix}$appLabel is currently locked. Check your earned reward minutes or evening schedule."
             }
             CoachLanguage.BILINGUAL -> when {
                 timerActive ->
-                    "Ekhon Focus Session cholche bhai! Timer shesh na howa porjonto $appLabel lock thakbe."
+                    "${if (name.isNotEmpty()) "$name, " else ""}ekhon Focus Session cholche! Timer shesh na howa porjonto $appLabel lock thakbe."
                 pendingCount > 0 ->
-                    "Abar $appLabel khulcho? Ekhono $pendingCount ta kaj baki ache, age shegulo sesh koro!"
+                    "${if (name.isNotEmpty()) "$name, " else ""}abar $appLabel khulcho? Ekhono $pendingCount ta kaj baki ache, age shegulo sesh koro!"
                 totalTaskCount == 0 ->
-                    "Ajke ekhono kono task add koro ni. Age ekta task ba Focus Session shuru koro!"
+                    "${if (name.isNotEmpty()) "$name, " else ""}ajke ekhono kono task add koro ni. Age ekta task ba Focus Session shuru koro!"
                 else ->
-                    "$appLabel ekhon lock ache. Tomar earned reward minutes ba time window check koro."
+                    "${if (name.isNotEmpty()) "$name, " else ""}$appLabel ekhon lock ache. Tomar earned reward minutes ba time window check koro."
             }
         }
     }
@@ -65,26 +81,36 @@ object OfflineHeadmasterBank {
         appLabel: String,
         usedMin: Int,
         limitMin: Int,
-        language: CoachLanguage
-    ): String = when (language) {
-        CoachLanguage.BENGALI ->
-            "আজকের সীমা শেষ! $appLabel বা সোশ্যাল মিডিয়ায় তুমি ইতিমধ্যে $usedMin মিনিট ($limitMin মিনিটের মধ্যে) কাটিয়ে ফেলেছ। এখন কাজ শুরু করো।"
-        CoachLanguage.ENGLISH ->
-            "Daily limit reached! You already used $usedMin of $limitMin minutes today. $appLabel is now locked until tomorrow."
-        CoachLanguage.BILINGUAL ->
-            "Ajker limit shesh! Tumi already $usedMin minute ($limitMin min er moddhe) use kore felcho. $appLabel ekhon lock!"
+        language: CoachLanguage,
+        userName: String = ""
+    ): String {
+        val name = userName.trim()
+        val prefix = if (name.isNotEmpty()) "$name, " else ""
+        return when (language) {
+            CoachLanguage.BENGALI ->
+                "${prefix}আজকের সীমা শেষ! $appLabel বা সোশ্যাল মিডিয়ায় তুমি ইতিমধ্যে $usedMin মিনিট ($limitMin মিনিটের মধ্যে) কাটিয়ে ফেলেছ। এখন কাজ শুরু করো।"
+            CoachLanguage.ENGLISH ->
+                "${prefix}daily limit reached! You already used $usedMin of $limitMin minutes today. $appLabel is now locked until tomorrow."
+            CoachLanguage.BILINGUAL ->
+                "${prefix}ajker limit shesh! Tumi already $usedMin minute ($limitMin min er moddhe) use kore felcho. $appLabel ekhon lock!"
+        }
     }
 
     fun ironcladBlockingWarning(
         appLabel: String,
-        language: CoachLanguage
-    ): String = when (language) {
-        CoachLanguage.BENGALI ->
-            "আয়রনক্ল্যাড মোড চালু আছে। $appLabel এখন পুরোপুরি লক। কাজ শেষ না করে ঢোকার চেষ্টা কোরো না।"
-        CoachLanguage.ENGLISH ->
-            "Ironclad Mode is locked in. $appLabel is strictly blocked. Return to your mission."
-        CoachLanguage.BILINGUAL ->
-            "Ironclad Mode cholche! $appLabel ekhon hard lock kora. Kono ojuhat cholbe na, kaje fire jao!"
+        language: CoachLanguage,
+        userName: String = ""
+    ): String {
+        val name = userName.trim()
+        val prefix = if (name.isNotEmpty()) "$name, " else ""
+        return when (language) {
+            CoachLanguage.BENGALI ->
+                "${prefix}আয়রনক্ল্যাড মোড চালু আছে। $appLabel এখন পুরোপুরি লক। কাজ শেষ না করে ঢোকার চেষ্টা কোরো না।"
+            CoachLanguage.ENGLISH ->
+                "${prefix}Ironclad Mode is locked in. $appLabel is strictly blocked. Return to your mission."
+            CoachLanguage.BILINGUAL ->
+                "${prefix}Ironclad Mode cholche! $appLabel ekhon hard lock kora. Kono ojuhat cholbe na, kaje fire jao!"
+        }
     }
 
     fun buildOfflineDirective(
@@ -92,15 +118,20 @@ object OfflineHeadmasterBank {
         tasks: List<TaskEntity>,
         todayFocusMinutes: Int,
         socialMinutes: Int,
-        focusScore: Int
+        focusScore: Int,
+        userName: String = ""
     ): String {
+        val name = userName.trim()
         val pending = tasks.filter { it.status != TaskStatus.COMPLETED.name }
         val mandatoryPending = pending.count { it.isMandatory }
         val nextTask = pending.firstOrNull()?.title ?: "তোমার পরের গুরুত্বপূর্ণ কাজ"
 
         return when (language) {
             CoachLanguage.BENGALI -> buildString {
-                appendLine("শোনো, আজকের অবস্থাটা এক নজরে দেখে নিই।")
+                appendLine(
+                    if (name.isNotEmpty()) "শোনো $name, আজকের অবস্থাটা এক নজরে দেখে নিই।"
+                    else "শোনো, আজকের অবস্থাটা এক নজরে দেখে নিই।"
+                )
                 appendLine("তোমার আজকের ফোকাস স্কোর $focusScore। মোট ফোকাস করেছ $todayFocusMinutes মিনিট, আর সোশ্যাল মিডিয়ায় গেছে $socialMinutes মিনিট।")
                 if (pending.isNotEmpty()) {
                     appendLine("এখন '$nextTask' কাজটা দিয়ে শুরু করো। এখনো ${pending.size} টি কাজ বাকি, যার মধ্যে $mandatoryPending টি বাধ্যতামূলক।")
@@ -110,7 +141,10 @@ object OfflineHeadmasterBank {
                 append(canonicalBengaliWarnings[(todayFocusMinutes + pending.size) % canonicalBengaliWarnings.size])
             }
             CoachLanguage.ENGLISH -> buildString {
-                appendLine("Here is your quick progress check:")
+                appendLine(
+                    if (name.isNotEmpty()) "$name, here is your quick progress check:"
+                    else "Here is your quick progress check:"
+                )
                 appendLine("Focus Score is $focusScore out of 100. You've focused for $todayFocusMinutes minutes, with $socialMinutes minutes on social apps.")
                 if (pending.isNotEmpty()) {
                     appendLine("Start right now with '$nextTask'. ${pending.size} task(s) are left, including $mandatoryPending mandatory.")
@@ -120,7 +154,10 @@ object OfflineHeadmasterBank {
                 append(canonicalEnglishWarnings[(todayFocusMinutes + pending.size) % canonicalEnglishWarnings.size])
             }
             CoachLanguage.BILINGUAL -> buildString {
-                appendLine("Cholo ajker progress ta ek nojore dekhi:")
+                appendLine(
+                    if (name.isNotEmpty()) "$name, cholo ajker progress ta ek nojore dekhi:"
+                    else "Cholo ajker progress ta ek nojore dekhi:"
+                )
                 appendLine("Tomar Focus Score ekhon $focusScore. Focus korecho $todayFocusMinutes min ar social app e geche $socialMinutes min.")
                 if (pending.isNotEmpty()) {
                     appendLine("Ekhoni '$nextTask' diye shuru koro. Mot ${pending.size} ta kaj baki, tar moddhe $mandatoryPending ta mandatory.")
@@ -137,8 +174,10 @@ object OfflineHeadmasterBank {
         description: String,
         hour: Int,
         minute: Int,
-        language: CoachLanguage
+        language: CoachLanguage,
+        userName: String = ""
     ): String {
+        val name = userName.trim()
         val time24 = "%02d:%02d".format(hour, minute)
         val bnPeriod = when {
             hour < 5 -> "রাত"
@@ -154,14 +193,15 @@ object OfflineHeadmasterBank {
         }
         val minTextBn = if (minute == 0) "" else " $minute মিনিট"
         val bnTime = "$bnPeriod $hour12 টা$minTextBn"
+        val namePrefix = if (name.isNotEmpty()) "$name, " else ""
 
         return when (language) {
             CoachLanguage.BENGALI ->
-                "এখন সময় $bnTime। এখন তোমার '$title' করার সময় হয়েছে। $description। চলো, দেরি না করে কাজটা শুরু করি।"
+                "${namePrefix}এখন সময় $bnTime। এখন তোমার '$title' করার সময় হয়েছে। $description। চলো, দেরি না করে কাজটা শুরু করি।"
             CoachLanguage.ENGLISH ->
-                "It's $time24 now. Time for '$title', $description. Let's get started right away!"
+                "${namePrefix}it's $time24 now. Time for '$title', $description. Let's get started right away!"
             CoachLanguage.BILINGUAL ->
-                "এখন সময় $bnTime। তোমার '$title' এর Routine শুরু হয়েছে। $description। দেরি না করে এখনই start করো।"
+                "${namePrefix}এখন সময় $bnTime। তোমার '$title' এর Routine শুরু হয়েছে। $description। দেরি না করে এখনই start করো।"
         }
     }
 
@@ -188,18 +228,20 @@ object OfflineHeadmasterBank {
         pendingTasks: Int,
         streakDays: Int,
         dayIndex: Int,
-        hour: Int
+        hour: Int,
+        userName: String = ""
     ): String {
+        val name = userName.trim()
         val (bnQuote, enQuote) = dailyMotivationPair(dayIndex)
         val bnGreeting = when {
-            hour < 12 -> "শুভ সকাল!"
-            hour < 17 -> "শুভ দুপুর, সময় এখনো তোমার হাতেই আছে।"
-            else -> "শুভ সন্ধ্যা, দিনের বাকি সময়টুকু ভালোভাবে কাজে লাগাও।"
+            hour < 12 -> if (name.isNotEmpty()) "শুভ সকাল, $name!" else "শুভ সকাল!"
+            hour < 17 -> if (name.isNotEmpty()) "শুভ দুপুর, $name! সময় এখনো তোমার হাতেই আছে।" else "শুভ দুপুর, সময় এখনো তোমার হাতেই আছে।"
+            else -> if (name.isNotEmpty()) "শুভ সন্ধ্যা, $name! দিনের বাকি সময়টুকু ভালোভাবে কাজে লাগাও।" else "শুভ সন্ধ্যা, দিনের বাকি সময়টুকু ভালোভাবে কাজে লাগাও।"
         }
         val enGreeting = when {
-            hour < 12 -> "Good Morning!"
-            hour < 17 -> "Good Afternoon!"
-            else -> "Good Evening!"
+            hour < 12 -> if (name.isNotEmpty()) "Good Morning, $name!" else "Good Morning!"
+            hour < 17 -> if (name.isNotEmpty()) "Good Afternoon, $name!" else "Good Afternoon!"
+            else -> if (name.isNotEmpty()) "Good Evening, $name!" else "Good Evening!"
         }
         return when (language) {
             CoachLanguage.BENGALI ->

@@ -87,7 +87,8 @@ data class UserSettings(
     val autoStartGuardOnFocus: Boolean = false,
     val keepScreenOnDuringFocus: Boolean = true,
     val voiceProfile: VoiceProfile = VoiceProfile.AUTO,
-    val hasSeenAppTour: Boolean = false
+    val hasSeenAppTour: Boolean = false,
+    val preferredUserName: String = ""
 )
 
 class UserSettingsStore(private val context: Context) {
@@ -152,6 +153,7 @@ class UserSettingsStore(private val context: Context) {
         val KEEP_SCREEN_ON_DURING_FOCUS = booleanPreferencesKey("keep_screen_on_during_focus")
         val VOICE_PROFILE = stringPreferencesKey("voice_profile")
         val HAS_SEEN_APP_TOUR = booleanPreferencesKey("has_seen_app_tour")
+        val PREFERRED_USER_NAME = stringPreferencesKey("preferred_user_name")
     }
 
     private fun readFromPrefs(prefs: Preferences): UserSettings = UserSettings(
@@ -214,7 +216,8 @@ class UserSettingsStore(private val context: Context) {
         autoStartGuardOnFocus = prefs[Keys.AUTO_START_GUARD_ON_FOCUS] ?: false,
         keepScreenOnDuringFocus = prefs[Keys.KEEP_SCREEN_ON_DURING_FOCUS] ?: true,
         voiceProfile = enumOrDefault(prefs[Keys.VOICE_PROFILE], VoiceProfile.AUTO),
-        hasSeenAppTour = prefs[Keys.HAS_SEEN_APP_TOUR] ?: false
+        hasSeenAppTour = prefs[Keys.HAS_SEEN_APP_TOUR] ?: false,
+        preferredUserName = prefs[Keys.PREFERRED_USER_NAME] ?: ""
     )
 
     val settingsFlow: Flow<UserSettings> = context.userSettingsDataStore.data.map { readFromPrefs(it) }
@@ -294,6 +297,7 @@ class UserSettingsStore(private val context: Context) {
             prefs[Keys.KEEP_SCREEN_ON_DURING_FOCUS] = next.keepScreenOnDuringFocus
             prefs[Keys.VOICE_PROFILE] = next.voiceProfile.name
             prefs[Keys.HAS_SEEN_APP_TOUR] = next.hasSeenAppTour
+            prefs[Keys.PREFERRED_USER_NAME] = next.preferredUserName
         }
     }
 

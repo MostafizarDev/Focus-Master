@@ -53,12 +53,20 @@ class RoutineAlarmReceiver : BroadcastReceiver() {
             try {
                 val db = FocusDatabase.getInstance(context)
                 val settings = UserSettingsStore(context).settingsFlow.first()
+                val googleName = runCatching {
+                    com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.displayName
+                }.getOrNull()
+                val userName = OfflineHeadmasterBank.resolveUserFirstName(
+                    preferredName = settings.preferredUserName,
+                    googleDisplayName = googleName
+                )
                 val speech = OfflineHeadmasterBank.routineAlarmCallout(
                     title = title,
                     description = description,
                     hour = startHour,
                     minute = startMinute,
-                    language = settings.ttsLanguage
+                    language = settings.ttsLanguage,
+                    userName = userName
                 )
 
                 val timeStr = "%02d:%02d".format(startHour, startMinute)

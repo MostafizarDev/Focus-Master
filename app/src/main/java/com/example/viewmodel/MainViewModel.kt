@@ -425,6 +425,12 @@ class MainViewModel(
         }
     }
 
+    private fun resolveActiveUserName(settings: UserSettings): String {
+        val googleName = syncUserProfile.value?.displayName
+            ?: runCatching { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.displayName }.getOrNull()
+        return OfflineHeadmasterBank.resolveUserFirstName(settings.preferredUserName, googleName)
+    }
+
     fun checkMorningBriefingIfDue() {
         viewModelScope.launch {
             val settings = settingsStore.settingsFlow.first()
@@ -439,12 +445,14 @@ class MainViewModel(
 
             val state = uiState.value
             val pending = state.tasks.count { it.status != TaskStatus.COMPLETED.name }
+            val userName = resolveActiveUserName(settings)
             val speech = OfflineHeadmasterBank.buildMorningGreetingSpeech(
                 language = settings.ttsLanguage,
                 pendingTasks = pending,
                 streakDays = state.streakDays,
                 dayIndex = dayOfYear,
-                hour = hour
+                hour = hour,
+                userName = userName
             )
             if (settings.ttsEnabled) {
                 ttsManager.speak(speech, settings)
@@ -458,12 +466,14 @@ class MainViewModel(
         val hour = cal.get(java.util.Calendar.HOUR_OF_DAY)
         val dayOfYear = cal.get(java.util.Calendar.DAY_OF_YEAR)
         val pending = state.tasks.count { it.status != TaskStatus.COMPLETED.name }
+        val userName = resolveActiveUserName(state.settings)
         val speech = OfflineHeadmasterBank.buildMorningGreetingSpeech(
             language = state.settings.ttsLanguage,
             pendingTasks = pending,
             streakDays = state.streakDays,
             dayIndex = dayOfYear,
-            hour = hour
+            hour = hour,
+            userName = userName
         )
         speakWithBestVoice(
             text = speech,
@@ -1109,16 +1119,18 @@ class MainViewModel(
                 )
             )
 
+            val userName = resolveActiveUserName(settings)
             if (settings.offlineCoachOnly) {
                 val reply = if (isAssistant) {
-                    buildOfflineAssistantReply(settings.coachLanguage)
+                    buildOfflineAssistantReply(settings.coachLanguage, userName)
                 } else {
                     OfflineHeadmasterBank.buildOfflineDirective(
                         language = settings.coachLanguage,
                         tasks = state.tasks,
                         todayFocusMinutes = state.todayFocusMinutes,
                         socialMinutes = state.todaySocialMinutes,
-                        focusScore = state.focusScore.totalScore
+                        focusScore = state.focusScore.totalScore,
+                        userName = userName
                     )
                 }
                 db.coachMessageDao().insertMessage(
@@ -1155,6 +1167,7 @@ class MainViewModel(
                     recentHistory = recentHistory,
                     personaMode = activeMode,
                     imageBitmap = imageBitmap,
+                    userName = userName,
                     onPartialReply = { partial ->
                         _coachUiState.value = CoachUiState.Streaming(partial)
                     }
@@ -1180,7 +1193,8 @@ class MainViewModel(
                             tasks = state.tasks,
                             todayFocusMinutes = state.todayFocusMinutes,
                             socialMinutes = state.todaySocialMinutes,
-                            focusScore = state.focusScore.totalScore
+                            focusScore = state.focusScore.totalScore,
+                            userName = userName
                         )
                     }
                 }
@@ -1207,14 +1221,15 @@ class MainViewModel(
                 Log.e("MainViewModel", "Coach request timed out", e)
                 lastFailedPrompt = effectivePrompt
                 val offline = if (isAssistant) {
-                    buildOfflineAssistantReply(settings.coachLanguage)
+                    buildOfflineAssistantReply(settings.coachLanguage, userName)
                 } else {
                     OfflineHeadmasterBank.buildOfflineDirective(
                         language = settings.coachLanguage,
                         tasks = state.tasks,
                         todayFocusMinutes = state.todayFocusMinutes,
                         socialMinutes = state.todaySocialMinutes,
-                        focusScore = state.focusScore.totalScore
+                        focusScore = state.focusScore.totalScore,
+                        userName = userName
                     )
                 }
                 db.coachMessageDao().insertMessage(
@@ -1237,14 +1252,15 @@ class MainViewModel(
                 Log.e("MainViewModel", "Coach error: $detail", e)
                 lastFailedPrompt = effectivePrompt
                 val offline = if (isAssistant) {
-                    buildOfflineAssistantReply(settings.coachLanguage)
+                    buildOfflineAssistantReply(settings.coachLanguage, userName)
                 } else {
                     OfflineHeadmasterBank.buildOfflineDirective(
                         language = settings.coachLanguage,
                         tasks = state.tasks,
                         todayFocusMinutes = state.todayFocusMinutes,
                         socialMinutes = state.todaySocialMinutes,
-                        focusScore = state.focusScore.totalScore
+                        focusScore = state.focusScore.totalScore,
+                        userName = userName
                     )
                 }
                 db.coachMessageDao().insertMessage(
@@ -1351,10 +1367,14 @@ class MainViewModel(
         }
     }
 
-    private fun buildOfflineAssistantReply(language: CoachLanguage): String = when (language) {
-        CoachLanguage.BENGALI -> "দুঃখিত, অ্যাসিস্ট্যান্ট মোড ব্যবহার করতে ইন্টারনেট সংযোগ ও Online মোড চালু থাকতে হবে। আবার চেষ্টা করুন।"
-        CoachLanguage.BILINGUAL -> "Sorry, Assistant mode use korte internet connection ar Online toggle ON thakte hobe. Ektu por abar bolun."
-        CoachLanguage.ENGLISH -> "Sorry, Assistant mode needs an internet connection and Online mode turned on. Please try again."
+    private fun buildOfflineAssistantReply(language: CoachLanguage, userName: String = ""): String {
+        val name = userName.trim()
+        val prefix = if (name.isNotEmpty()) "$name, " else ""
+        return when (language) {
+            CoachLanguage.BENGALI -> "দুঃখিত${if (name.isNotEmpty()) " $name" else ""}, অ্যাসিস্ট্যান্ট মোড ব্যবহার করতে ইন্টারনেট সংযোগ ও Online মোড চালু থাকতে হবে। আবার চেষ্টা করুন।"
+            CoachLanguage.BILINGUAL -> "Sorry ${if (name.isNotEmpty()) "$name, " else ""}Assistant mode use korte internet connection ar Online toggle ON thakte hobe. Ektu por abar bolun."
+            CoachLanguage.ENGLISH -> "Sorry ${prefix}Assistant mode needs an internet connection and Online mode turned on. Please try again."
+        }
     }
 
     private suspend fun executeCoachActions(
@@ -2304,7 +2324,8 @@ class MainViewModel(
             description = block.description,
             hour = block.startHour,
             minute = block.startMinute,
-            language = settings.ttsLanguage
+            language = settings.ttsLanguage,
+            userName = resolveActiveUserName(settings)
         )
         val spoke = ttsManager.speak(callout, settings.copy(ttsEnabled = true), forceBypassCooldown = true)
         _toastMessage.value = if (spoke) {

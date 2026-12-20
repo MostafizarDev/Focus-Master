@@ -56,6 +56,7 @@ import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Remove
@@ -100,6 +101,7 @@ import com.example.ai.OverrideJudgeVerdict
 import com.example.ai.VerifiedGeminiModels
 import com.example.blocker.EnforcementHealthEvaluator
 import com.example.blocker.IroncladChallengeEngine
+import com.example.coach.OfflineHeadmasterBank
 import com.example.data.local.UserSettings
 import com.example.model.AppThemeStyle
 import com.example.model.BlockingLevel
@@ -736,6 +738,111 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.labelSmall,
                         color = palette.textSecondary
                     )
+                    HorizontalDivider(color = palette.outline.copy(alpha = 0.5f))
+                    run {
+                        val googleFirst = OfflineHeadmasterBank.resolveUserFirstName("", syncUserProfile?.displayName)
+                        var nameDraft by remember(settings.preferredUserName) {
+                            mutableStateOf(settings.preferredUserName)
+                        }
+                        val activeCallName = OfflineHeadmasterBank.resolveUserFirstName(
+                            settings.preferredUserName,
+                            syncUserProfile?.displayName
+                        )
+                        val nameHelper = when (settings.uiLanguage) {
+                            UiLanguage.BANGLA -> if (activeCallName.isNotEmpty()) {
+                                "AI Coach, Assistant ও অ্যালার্ম এখন তোমাকে '$activeCallName' বলে ডাকবে। খালি রাখলে Google নাম ব্যবহার হবে।"
+                            } else {
+                                "AI Coach, Assistant ও অ্যালার্মে যে নামে ডাকতে চাও তা লিখো (যেমন: Fizar)।"
+                            }
+                            UiLanguage.BANGLISH -> if (activeCallName.isNotEmpty()) {
+                                "AI Coach, Assistant o alarm ekhon tomake '$activeCallName' bole dakbe. Khali rakhle Google name use hobe."
+                            } else {
+                                "Je name e AI tomake dakbe sheta likho (jemon: Mostafizar ba Fizar)."
+                            }
+                            UiLanguage.ENGLISH -> if (activeCallName.isNotEmpty()) {
+                                "AI Coach, Assistant & alarms will call you '$activeCallName'. Leave blank to use your Google first name."
+                            } else {
+                                "Enter a name or nickname for AI Coach, Assistant & voice alarms (e.g. Fizar)."
+                            }
+                        }
+                        Text(
+                            text = when (settings.uiLanguage) {
+                                UiLanguage.BANGLA -> "তোমার নাম / ডাকনাম"
+                                UiLanguage.BANGLISH -> "Tomar Name / Nickname"
+                                UiLanguage.ENGLISH -> "Your Name / Nickname"
+                            },
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                        OutlinedTextField(
+                            value = nameDraft,
+                            onValueChange = { if (it.length <= 30) nameDraft = it },
+                            singleLine = true,
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.Person,
+                                    contentDescription = null,
+                                    tint = palette.tealPrimary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            placeholder = {
+                                Text(
+                                    text = if (googleFirst.isNotEmpty()) "$googleFirst (Google)" else "e.g. Mostafizar or Fizar",
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("settings_preferred_name_input")
+                        )
+                        Text(
+                            text = nameHelper,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.textSecondary
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            TextButton(
+                                onClick = {
+                                    val trimmed = nameDraft.trim()
+                                    onUpdateSettings { it.copy(preferredUserName = trimmed) }
+                                    Toast.makeText(
+                                        context,
+                                        if (trimmed.isNotEmpty()) "Saved! AI will call you $trimmed" else "Using Google name automatically",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                },
+                                enabled = nameDraft.trim() != settings.preferredUserName.trim(),
+                                modifier = Modifier.testTag("settings_save_preferred_name_btn")
+                            ) {
+                                Text(
+                                    text = when (settings.uiLanguage) {
+                                        UiLanguage.BANGLA -> "সেভ করুন"
+                                        else -> "Save Name"
+                                    }
+                                )
+                            }
+                            if (settings.preferredUserName.isNotBlank() && googleFirst.isNotEmpty()) {
+                                TextButton(
+                                    onClick = {
+                                        nameDraft = ""
+                                        onUpdateSettings { it.copy(preferredUserName = "") }
+                                        Toast.makeText(
+                                            context,
+                                            "Reset to Google name ($googleFirst)",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    },
+                                    modifier = Modifier.testTag("settings_reset_google_name_btn")
+                                ) {
+                                    Text("Use Google ($googleFirst)")
+                                }
+                            }
+                        }
+                    }
                     HorizontalDivider(color = palette.outline.copy(alpha = 0.5f))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
