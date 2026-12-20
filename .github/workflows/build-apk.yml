@@ -1,0 +1,77 @@
+name: Build & Release Focus Master APK
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Restore debug keystore
+        run: |
+          if [ ! -f debug.keystore ]; then
+            if [ -f debug.keystore.base64 ]; then
+              base64 -d debug.keystore.base64 > debug.keystore
+            else
+              echo "ERROR: Neither debug.keystore nor debug.keystore.base64 found."
+              exit 1
+            fi
+          fi
+
+      - name: Ensure gradlew is executable
+        run: chmod +x gradlew
+
+      - name: Build Debug APK
+        run: ./gradlew :app:assembleDebug --no-daemon
+
+      - name: Prepare APK & version metadata
+        id: meta
+        run: |
+          VERSION=$(grep -E 'versionName\s*=' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
+          VERSION="${VERSION:-1.0.0}"
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            TAG="v${VERSION}"
+          fi
+          mkdir -p release-assets
+          cp app/build/outputs/apk/debug/app-debug.apk release-assets/FocusMaster.apk
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          ls -lh release-assets/FocusMaster.apk
+
+      - name: Upload APK as Workflow Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FocusMaster-v${{ steps.meta.outputs.version }}
+          path: release-assets/FocusMaster.apk
+
+      - name: Publish APK to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: Focus Master ${{ steps.meta.outputs.tag }}
+          body: |
+            Automatic Android APK build for **Focus Master ${{ steps.meta.outputs.tag }}**.
+            Direct download link stays permanently available at `/releases/latest/download/FocusMaster.apk`.
+          make_latest: "true"
+          files: release-assets/FocusMaster.apk

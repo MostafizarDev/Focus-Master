@@ -87,22 +87,28 @@ fun disciplineModeColor(mode: DisciplineMode): Color {
     }
 }
 
-const val FOCUS_MASTER_WEBSITE_URL = "https://focusmaster-app.vercel.app"
+const val FOCUS_MASTER_WEBSITE_URL = "https://focusmaster-app.vercel.app/"
 
 fun shareFocusMasterApp(context: Context, language: UiLanguage) {
     val version = BuildConfig.VERSION_NAME
     val message = when (language) {
         UiLanguage.BANGLA ->
-            "Focus Master (v$version) — প্রতিদিনের কাজ, ফোকাস টাইমার, AI Coach ও অপ্রয়োজনীয় অ্যাপ ব্লকিং এক জায়গায়!\nবিস্তারিত দেখুন ও ডাউনলোড করুন: $FOCUS_MASTER_WEBSITE_URL"
+            "🎯 Focus Master (v$version)\n" +
+            "আগে দায়িত্ব, পরে বিনোদন! প্রতিদিনের টাস্ক, Pomodoro ফোকাস টাইমার, ভয়েস অ্যালার্ম রুটিন, AI Coach ও অ্যাপ ব্লকার — সব এক অ্যাপে।\n\n" +
+            "সব ফিচার দেখুন ও ডাউনলোড করুন:\n$FOCUS_MASTER_WEBSITE_URL"
         UiLanguage.BANGLISH ->
-            "Focus Master (v$version) — daily kaj, focus timer, AI Coach ar distracting app blocking ek jaygay!\nBistarito dekho o download koro: $FOCUS_MASTER_WEBSITE_URL"
+            "🎯 Focus Master (v$version)\n" +
+            "Age dayitto, pore binodon! Daily tasks, Pomodoro focus timer, voice alarm routine, AI Coach ar app blocker — sob ek app-e.\n\n" +
+            "Sob feature dekho o download koro:\n$FOCUS_MASTER_WEBSITE_URL"
         UiLanguage.ENGLISH ->
-            "Focus Master (v$version) — manage daily tasks, focus timer, AI Coach, and app blocking in one place!\nExplore features & download: $FOCUS_MASTER_WEBSITE_URL"
+            "🎯 Focus Master (v$version)\n" +
+            "Responsibility first, entertainment later. Daily tasks, Pomodoro focus timer, voice alarm routines, AI Coach & app blocker — all in one ad-free Android app.\n\n" +
+            "Explore & download:\n$FOCUS_MASTER_WEBSITE_URL"
     }
     val chooserTitle = when (language) {
-        UiLanguage.BANGLA -> "Focus Master শেয়ার করুন"
-        UiLanguage.BANGLISH -> "Share Focus Master"
-        UiLanguage.ENGLISH -> "Share Focus Master"
+        UiLanguage.BANGLA -> "Focus Master ডাউনলোড লিংক শেয়ার করুন"
+        UiLanguage.BANGLISH -> "Share Focus Master Download Link"
+        UiLanguage.ENGLISH -> "Share Focus Master Download Link"
     }
     runCatching {
         val intent = Intent(Intent.ACTION_SEND).apply {
@@ -413,10 +419,10 @@ fun ProfileQuickDialog(
                         accent = palette.blueSecondary,
                         onClick = {
                             val shareText = buildString {
-                                append("Focus Master — $displayName ($rank)\n")
-                                append("Focus Score: $focusScore/100\n")
-                                append("Streak: $streakDays days\n")
-                                append("Focused Today: ${todayFocusMinutes}m")
+                                append("🎯 Focus Master — $displayName ($rank)\n")
+                                append("Focus Score: $focusScore/100 • Streak: $streakDays days\n")
+                                append("Focused Today: ${todayFocusMinutes}m\n\n")
+                                append("Download & explore: $FOCUS_MASTER_WEBSITE_URL")
                             }
                             runCatching {
                                 val intent = Intent(Intent.ACTION_SEND).apply {

@@ -4,8 +4,7 @@ const CONFIG = {
   version: "2.3.0",
   build: 5,
   websiteUrl: "https://focusmaster-app.vercel.app",
-  // Example: "https://github.com/<username>/focus-master/releases/latest/download/FocusMaster-v2.3.0.apk"
-  apkDownloadUrl: "",
+  apkDownloadUrl: "https://github.com/MostafizarDev/Focus-Master/releases/download/v2.3.0/FocusMaster-v2.3.0.apk",
   developer: {
     name: "Mostafizar Rahman",
     telegram: "https://t.me/mostafizarfiz",
@@ -120,7 +119,7 @@ const I18N = {
     dlBtnPrimary: "সরাসরি APK ডাউনলোড করুন",
     dlBtnCopy: "ওয়েবসাইট লিংক কপি করুন",
     dlHelpTitle: "APK ইনস্টল করতে সমস্যা হলে ক্লিক করুন",
-    dlHelpBody: "১. ডাউনলোড করা <code>FocusMaster.apk</code> ফাইলে ট্যাপ করুন। ২. ব্রাউজার বা ফাইল ম্যানেজার অনুমতি চাইলে <strong>\"Allow from this source\"</strong> অন করুন। ৩. <strong>Install</strong> চাপুন। ৪. Play Protect সতর্কবার্তা দিলে <strong>\"More details → Install anyway\"</strong> দিন (এটি এখনো Play Store-এ পাবলিশ করা হয়নি বলেই এই বার্তা দেখায়)।",
+    dlHelpBody: "১. ডাউনলোড করা <code>FocusMaster-v2.3.0.apk</code> ফাইলে ট্যাপ করুন। ২. ব্রাউজার বা ফাইল ম্যানেজার অনুমতি চাইলে <strong>\"Allow from this source\"</strong> অন করুন। ৩. <strong>Install</strong> চাপুন। ৪. Play Protect সতর্কবার্তা দিলে <strong>\"More details → Install anyway\"</strong> দিন (এটি এখনো Play Store-এ পাবলিশ করা হয়নি বলেই এই বার্তা দেখায়)।",
     devTag: "ডেভেলপার ও যোগাযোগ",
     devBio: "Focus Master-এর নির্মাতা ও ডিজাইনার। কোনো প্রশ্ন, মতামত বা নতুন ফিচার রিকোয়েস্ট থাকলে নিচের যে কোনো মাধ্যমে সরাসরি যোগাযোগ করুন।",
     footerPrivacy: "Privacy Policy",
@@ -231,7 +230,7 @@ const I18N = {
     dlBtnPrimary: "Download APK Directly",
     dlBtnCopy: "Copy Website Link",
     dlHelpTitle: "Need help installing the APK?",
-    dlHelpBody: "1. Tap the downloaded <code>FocusMaster.apk</code> file. 2. Enable <strong>\"Allow from this source\"</strong> if prompted. 3. Tap <strong>Install</strong>. 4. If Play Protect warns, tap <strong>\"More details → Install anyway\"</strong> (shown only because this app is distributed outside Play Store).",
+    dlHelpBody: "1. Tap the downloaded <code>FocusMaster-v2.3.0.apk</code> file. 2. Enable <strong>\"Allow from this source\"</strong> if prompted. 3. Tap <strong>Install</strong>. 4. If Play Protect warns, tap <strong>\"More details → Install anyway\"</strong> (shown only because this app is distributed outside Play Store).",
     devTag: "Developer & Contact",
     devBio: "Creator and designer of Focus Master. Reach out directly on Telegram, WhatsApp, or Linktree for feedback, support, or feature ideas.",
     footerPrivacy: "Privacy Policy",
@@ -875,18 +874,21 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
-  // Download button
-  const directBtn = document.getElementById("directDownloadBtn");
-  if (CONFIG.apkDownloadUrl) {
-    directBtn.href = CONFIG.apkDownloadUrl;
-    directBtn.setAttribute("target", "_blank");
-    directBtn.setAttribute("rel", "noopener noreferrer");
-  } else {
-    directBtn.addEventListener("click", e => {
-      e.preventDefault();
-      showToast(I18N[currentLang].apkNotReadyToast);
-    });
-  }
+  // Wire all APK download buttons
+  ["headerDownloadBtn", "heroDownloadBtn", "directDownloadBtn"].forEach(id => {
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    if (CONFIG.apkDownloadUrl) {
+      btn.href = CONFIG.apkDownloadUrl;
+      btn.setAttribute("rel", "noopener noreferrer");
+      btn.setAttribute("download", "FocusMaster-v2.3.0.apk");
+    } else {
+      btn.addEventListener("click", e => {
+        e.preventDefault();
+        showToast(I18N[currentLang].apkNotReadyToast);
+      });
+    }
+  });
 
   // Copy link
   document.getElementById("copySiteLinkBtn").addEventListener("click", async () => {

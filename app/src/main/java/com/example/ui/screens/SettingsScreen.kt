@@ -1452,9 +1452,9 @@ fun SettingsScreen(
                     UiLanguage.ENGLISH -> "Share Focus Master"
                 }
                 val shareSubtitle = when (settings.uiLanguage) {
-                    UiLanguage.BANGLA -> "সরাসরি APK ফাইল বা ইনভাইট মেসেজ শেয়ার করুন"
-                    UiLanguage.BANGLISH -> "Direct APK file ba invite message share koro"
-                    UiLanguage.ENGLISH -> "Send the APK file directly or share an invite message"
+                    UiLanguage.BANGLA -> "সরাসরি APK ফাইল অথবা ডাউনলোড ও ওয়েবসাইট লিংক শেয়ার করুন"
+                    UiLanguage.BANGLISH -> "Direct APK file ba download & website link share koro"
+                    UiLanguage.ENGLISH -> "Send the APK file directly or share the download link"
                 }
                 val shareBtnText = when (settings.uiLanguage) {
                     UiLanguage.BANGLA -> "শেয়ার"
@@ -1519,9 +1519,9 @@ fun SettingsScreen(
             UiLanguage.ENGLISH -> "Share Focus Master"
         }
         val dlgDesc = when (settings.uiLanguage) {
-            UiLanguage.BANGLA -> "অফিসিয়াল ওয়েবসাইট ও ডাউনলোড লিংক (focusmaster-app.vercel.app) অথবা সরাসরি APK ফাইল শেয়ার করতে পারবেন।"
-            UiLanguage.BANGLISH -> "Official website o download link (focusmaster-app.vercel.app) ba direct APK file share korte parben."
-            UiLanguage.ENGLISH -> "Share the official website & download link (focusmaster-app.vercel.app) or send the installed APK file directly."
+            UiLanguage.BANGLA -> "সরাসরি APK ফাইল পাঠাতে পারবেন অথবা প্রিভিউ টেক্সটসহ ডাউনলোড ও ওয়েবসাইট লিংক (focusmaster-app.vercel.app) শেয়ার করতে পারবেন।"
+            UiLanguage.BANGLISH -> "Direct APK file pathate parben ba preview text soho download & website link (focusmaster-app.vercel.app) share korte parben."
+            UiLanguage.ENGLISH -> "Send the installed APK file directly or share the official download & website link (focusmaster-app.vercel.app) with a short preview."
         }
         val apkBtnLabel = when (settings.uiLanguage) {
             UiLanguage.BANGLA -> "APK ফাইল শেয়ার করুন"
@@ -1529,9 +1529,9 @@ fun SettingsScreen(
             UiLanguage.ENGLISH -> "Share APK File"
         }
         val msgBtnLabel = when (settings.uiLanguage) {
-            UiLanguage.BANGLA -> "ওয়েবসাইট লিংক শেয়ার করুন"
-            UiLanguage.BANGLISH -> "Share Website Link"
-            UiLanguage.ENGLISH -> "Share Website Link"
+            UiLanguage.BANGLA -> "ডাউনলোড ও ওয়েবসাইট লিংক শেয়ার"
+            UiLanguage.BANGLISH -> "Share Download Link"
+            UiLanguage.ENGLISH -> "Share Download & Website Link"
         }
         AlertDialog(
             onDismissRequest = { if (!isPreparingApk) showShareDialog = false },
@@ -1561,7 +1561,7 @@ fun SettingsScreen(
                                 res.onFailure {
                                     Toast.makeText(
                                         context,
-                                        "Could not share APK file. Sharing message instead.",
+                                        "Could not share APK file. Sharing download link instead.",
                                         Toast.LENGTH_SHORT
                                     ).show()
                                     shareFocusMasterApp(context, settings.uiLanguage)
