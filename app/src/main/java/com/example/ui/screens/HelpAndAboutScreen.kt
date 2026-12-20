@@ -397,7 +397,7 @@ fun AboutAndDeveloperSection(
             AboutInfoRow(strings.helpAboutAppLabel, "Focus Master")
             AboutInfoRow(strings.helpAboutVersionLabel, "${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})")
             AboutInfoRow(strings.helpAboutDevLabel, DEV_NAME)
-            AboutInfoRow("Website", "focusmaster.vercel.app")
+            AboutInfoRow("Website", "focusmaster-app.vercel.app")
             AboutInfoRow(strings.helpAboutPhilosophyLabel, strings.helpAboutPhilosophyValue)
             AboutInfoRow(strings.helpAboutPrivacyLabel, strings.helpAboutPrivacyValue)
             CommandTonalButton(

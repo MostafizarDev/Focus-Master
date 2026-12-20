@@ -1,13 +1,17 @@
-Place your real Focus Master Android screenshots in this folder with these exact filenames:
+Focus Master real Android screenshots stored in this folder (optimized 720x1600 progressive JPEGs):
 
-- home.png      (Home Dashboard)
-- timer.png     (Focus Timer)
-- tasks.png     (Tasks & Proof Manager)
-- routine.png   (Daily Routine & Alarms)
-- coach.png     (AI Coach - Headmaster)
-- assistant.png (AI Assistant)
-- blocker.png   (App Blocker & Ironclad)
-- reports.png   (Reports & Daily Logs)
-- settings.png  (Settings, Voice & Themes)
-
-The website automatically displays each real screenshot as soon as the file exists here!
+- home.jpg            (Home Dashboard)
+- home_active.jpg     (Home Dashboard with active Focus bar)
+- tasks.jpg           (My Tasks & Proof Manager)
+- timer.jpg           (Focus Timer with Rain Sound)
+- blocker_apps.jpg    (App Blocker - Apps list & daily limits)
+- blocker_rules.jpg   (App Blocker - Rules & Ironclad Lock)
+- blocker_rewards.jpg (App Blocker - Reward Screen Time)
+- coach.jpg           (AI Coach - Start Screen)
+- coach_chat.jpg      (AI Coach - Live Bengali Chat & Actions)
+- assistant.jpg       (AI Assistant - Start Screen)
+- assistant_chat.jpg  (AI Assistant - Live Alarm Action)
+- routine.jpg         (Daily Routine Timeline & Voice Alarms)
+- reports.jpg         (Analytics & Focus Score Breakdown)
+- settings.jpg        (Settings, Themes & Language)
+- profile.jpg         (Profile Dialog & Streaks)

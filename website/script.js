@@ -3,7 +3,7 @@
 const CONFIG = {
   version: "2.3.0",
   build: 5,
-  websiteUrl: "https://focusmaster.vercel.app",
+  websiteUrl: "https://focusmaster-app.vercel.app",
   // Example: "https://github.com/<username>/focus-master/releases/latest/download/FocusMaster-v2.3.0.apk"
   apkDownloadUrl: "",
   developer: {
@@ -33,12 +33,17 @@ const DISCIPLINE_MODES = {
 
 const I18N = {
   bn: {
+    navDemo: "লাইভ ডেমো",
     navFeatures: "ফিচার",
     navScreens: "স্ক্রিনশট",
     navGuide: "ব্যবহারবিধি",
     navAi: "AI ও ভয়েস",
+    navFaq: "FAQ",
     navDownload: "ডাউনলোড",
     navDev: "ডেভেলপার",
+    demoTag: "🎬 লাইভ অ্যানিমেটেড ডেমো",
+    demoTitle: "অ্যাপটি কীভাবে কাজ করে — এক নজরে দেখুন",
+    demoSub: "ভিডিওর মতোই স্বয়ংক্রিয়ভাবে চলবে। নিচের যে কোনো ফিচারে ক্লিক করে সরাসরি অ্যানিমেশন দেখতে পারবেন।",
     btnDownloadShort: "APK",
     heroBadge: "আগে দায়িত্ব, পরে বিনোদন • Android App",
     heroTitle: 'আপনার প্রতিদিনের কাজ, ফোকাস ও শৃঙ্খলার <span class="gradient-text">একমাত্র কমান্ড সেন্টার</span>',
@@ -55,7 +60,7 @@ const I18N = {
     mockFocusTime: "আজকের ফোকাস",
     mockBlocked: "ব্লক করা হয়েছে",
     mockSaved: "সময় বেঁচেছে",
-    mockHint: "উপরের মোড বাটনে ক্লিক করে রিং-কালার প্রিভিউ দেখুন",
+    mockHint: "উপরের বাটনে ক্লিক করে আসল অ্যাপের পেজ পরিবর্তন করে দেখুন",
     themeBarTitle: "অ্যাপের ৭টি কালার থিম এই পেজেই টেস্ট করুন",
     themeBarDesc: "Focus Master অ্যাপের আসল কালার প্যালেট দিয়ে তৈরি — পছন্দমতো থিমে ক্লিক করুন।",
     modesTag: "ডিসিপ্লিন সিস্টেম",
@@ -68,14 +73,25 @@ const I18N = {
     featTag: "মূল ফিচারসমূহ",
     featTitle: "একটি অ্যাপেই সব প্রোডাক্টিভিটি টুলস",
     featSub: "আপনার সময় বাঁচাতে ও অভ্যাস গড়তে Focus Master-এ যা যা থাকছে:",
-    screenTag: "অ্যাপ গ্যালারি",
-    screenTitle: "অ্যাপের প্রতিটি পেজ দেখে নিন",
-    screenSub: "যে কোনো স্ক্রিনশটে ক্লিক করে বড় করে দেখুন। রিয়েল স্ক্রিনশট <code>screenshots/</code> ফোল্ডারে রাখলে স্বয়ংক্রিয়ভাবে এখানে দেখাবে।",
-    filterAll: "সব পেজ",
+    screenTag: "আসল অ্যাপ স্ক্রিনশট • ১৫টি পেজ",
+    screenTitle: "Focus Master-এর প্রতিটি পেজ দেখে নিন",
+    screenSub: "যে কোনো স্ক্রিনশটে ক্লিক করে বড় করে দেখুন এবং ◀ ▶ বাটন বা কীবোর্ড দিয়ে সব পেজ ঘুরে দেখুন।",
+    filterAll: "সব পেজ (১৫)",
     filterCore: "হোম ও ফোকাস",
     filterPlan: "টাস্ক ও রুটিন",
-    filterAi: "AI ও ব্লকার",
+    filterBlocker: "ব্লকার ও রিওয়ার্ড",
+    filterAi: "AI Coach ও Assistant",
     filterMore: "রিপোর্ট ও সেটিংস",
+    changelogTitle: "✨ v2.3.0-এ নতুন যা যুক্ত হয়েছে",
+    changelogItems: [
+      "নাম ধরে শুভেচ্ছা ও ভয়েস অ্যালার্ম (Google নাম বা নিজের পছন্দমতো ডাকনাম)",
+      "১৫টি রিয়েল স্ক্রিনশট ও নতুন Interactive Help / About ও ডেভেলপার সেকশন",
+      "আরও স্মার্ট বাংলা/বাংলিশ AI Coach ও অ্যালার্ম/মেসেজ AI Assistant",
+      "Ironclad Timed Lockout, Anti-Tamper ও Reward Screen Time সিস্টেম"
+    ],
+    faqTag: "সাধারণ প্রশ্নোত্তর",
+    faqTitle: "ব্যবহারকারীদের সাধারণ প্রশ্ন (FAQ)",
+    faqSub: "ইনস্টল, নিরাপত্তা, অফলাইন ব্যবহার ও AI নিয়ে গুরুত্বপূর্ণ উত্তরগুলো এক জায়গায়।",
     aiTag: "স্মার্ট AI ও পার্সোনালাইজড ভয়েস",
     aiTitle: "AI Coach বনাম AI Assistant কীভাবে কাজ করে",
     aiSub: "দুটি আলাদা AI মোড ও আপনার নাম ধরে কথা বলার সুবিধা (Google নাম অথবা নিজের ডাকনাম)।",
@@ -109,7 +125,7 @@ const I18N = {
     devBio: "Focus Master-এর নির্মাতা ও ডিজাইনার। কোনো প্রশ্ন, মতামত বা নতুন ফিচার রিকোয়েস্ট থাকলে নিচের যে কোনো মাধ্যমে সরাসরি যোগাযোগ করুন।",
     footerPrivacy: "Privacy Policy",
     footerTerms: "Terms of Use",
-    copiedToast: "ওয়েবসাইট লিংক কপি হয়েছে: focusmaster.vercel.app",
+    copiedToast: "ওয়েবসাইট লিংক কপি হয়েছে: focusmaster-app.vercel.app",
     apkNotReadyToast: "APK ডাউনলোড লিংক এখনো সেট করা হয়নি। script.js-এ apkDownloadUrl যোগ করুন অথবা Telegram/WhatsApp-এ যোগাযোগ করুন।",
     placeholderTag: "স্ক্রিনশট স্লট:",
     privacyTitle: "Privacy Policy (গোপনীয়তা নীতি)",
@@ -123,17 +139,22 @@ const I18N = {
     termsBody: [
       "১. Focus Master একটি ব্যক্তিগত প্রোডাক্টিভিটি ও ডিসিপ্লিন সহায়ক অ্যাপ।",
       "২. অ্যাপ লকিং বা Ironclad মোড আপনার নিজস্ব সম্মতিতে চালু হয়; জরুরি কল বা সিস্টেম অ্যাপ সর্বদা নিরাপদ থাকে।",
-      "৩. অফিসিয়াল আপডেট ও নিরাপদ APK পেতে কেবল focusmaster.vercel.app বা ডেভেলপারের অফিসিয়াল লিংক ব্যবহার করুন।",
+      "৩. অফিসিয়াল আপডেট ও নিরাপদ APK পেতে কেবল focusmaster-app.vercel.app বা ডেভেলপারের অফিসিয়াল লিংক ব্যবহার করুন।",
       "৪. যোগাযোগ: Mostafizar Rahman (Telegram / WhatsApp / Linktree)।"
     ]
   },
   en: {
+    navDemo: "Live Demo",
     navFeatures: "Features",
     navScreens: "Screenshots",
     navGuide: "How to Use",
     navAi: "AI & Voice",
+    navFaq: "FAQ",
     navDownload: "Download",
     navDev: "Developer",
+    demoTag: "🎬 Interactive Animated Demo",
+    demoTitle: "See How Focus Master Works — Live",
+    demoSub: "Auto-plays like a short product video. Tap any feature on the right to jump right to its animation.",
     btnDownloadShort: "APK",
     heroBadge: "Responsibility First, Entertainment Later • Android App",
     heroTitle: 'Your All-in-One <span class="gradient-text">Discipline & Focus Command Center</span>',
@@ -150,7 +171,7 @@ const I18N = {
     mockFocusTime: "Focused Today",
     mockBlocked: "Blocked",
     mockSaved: "Time Saved",
-    mockHint: "Tap the mode buttons above to preview the ring accent",
+    mockHint: "Tap a button above to switch between real app screens",
     themeBarTitle: "Try all 7 real app themes live",
     themeBarDesc: "Synced 1:1 with Focus Master's Android color palette — click any theme swatch.",
     modesTag: "Discipline System",
@@ -163,14 +184,25 @@ const I18N = {
     featTag: "Core Features",
     featTitle: "Everything You Need in One App",
     featSub: "Crafted to protect your time and build lasting daily habits:",
-    screenTag: "App Gallery",
+    screenTag: "Real App Screenshots • 15 Screens",
     screenTitle: "Explore Every Screen of Focus Master",
-    screenSub: "Click any screen to zoom in. Drop real screenshots inside <code>screenshots/</code> to show them automatically.",
-    filterAll: "All Pages",
+    screenSub: "Click any screenshot to zoom in, then browse all pages using ◀ ▶ arrows or your keyboard.",
+    filterAll: "All Pages (15)",
     filterCore: "Home & Focus",
     filterPlan: "Tasks & Routine",
-    filterAi: "AI & Blocker",
+    filterBlocker: "Blocker & Rewards",
+    filterAi: "AI Coach & Assistant",
     filterMore: "Reports & Settings",
+    changelogTitle: "✨ What's New in v2.3.0",
+    changelogItems: [
+      "Personalized greeting & voice alarms (Google first name or custom nickname)",
+      "Upgraded Help Guide, About & Developer contact hub",
+      "Smarter Bangla/Banglish AI Coach and phone-action AI Assistant",
+      "Ironclad Timed Lockout, Anti-Tamper & Reward Screen Time rules"
+    ],
+    faqTag: "Quick Answers",
+    faqTitle: "Frequently Asked Questions",
+    faqSub: "Clear answers about installation, privacy, offline use, and AI modes.",
     aiTag: "Smart AI & Personalized Voice",
     aiTitle: "How AI Coach vs AI Assistant Work",
     aiSub: "Two dedicated AI modes that call you by your Google first name or custom nickname.",
@@ -204,7 +236,7 @@ const I18N = {
     devBio: "Creator and designer of Focus Master. Reach out directly on Telegram, WhatsApp, or Linktree for feedback, support, or feature ideas.",
     footerPrivacy: "Privacy Policy",
     footerTerms: "Terms of Use",
-    copiedToast: "Website link copied: focusmaster.vercel.app",
+    copiedToast: "Website link copied: focusmaster-app.vercel.app",
     apkNotReadyToast: "APK download URL isn't set yet. Add apkDownloadUrl in script.js or contact Mostafizar via Telegram/WhatsApp.",
     placeholderTag: "Screenshot slot:",
     privacyTitle: "Privacy Policy",
@@ -218,7 +250,7 @@ const I18N = {
     termsBody: [
       "1. Focus Master is a personal productivity and self-discipline utility.",
       "2. App blocking and Ironclad mode are enabled voluntarily by the user; emergency calls and core system apps remain safe.",
-      "3. Download updates only from focusmaster.vercel.app or the developer's official channels.",
+      "3. Download updates only from focusmaster-app.vercel.app or the developer's official channels.",
       "4. Contact: Mostafizar Rahman (Telegram / WhatsApp / Linktree)."
     ]
   }
@@ -234,15 +266,48 @@ const FEATURES = [
 ];
 
 const SCREENS = [
-  { id: "home", file: "screenshots/home.png", cat: "core", icon: "🏠", accent: "#14B8A6", bn: ["হোম ড্যাশবোর্ড", "আজকের ফোকাস স্কোর, স্ট্রিক, রুটিন প্রগ্রেস, Morning Motivation ও এক ক্লিকে ফোকাস শুরু।"], en: ["Home Dashboard", "Daily Focus Score, streak, active routine progress, Morning Motivation & quick start."] },
-  { id: "timer", file: "screenshots/timer.png", cat: "core", icon: "⏱️", accent: "#3B82F6", bn: ["ফোকাস টাইমার", "কাস্টম মিনিট, ব্রেক টাইমার ও অটো-Shield গার্ড চালু রেখে গভীর মনোযোগে কাজ করুন।"], en: ["Focus Timer", "Deep focus countdown with break modes and optional automatic Shield protection."] },
-  { id: "tasks", file: "screenshots/tasks.png", cat: "plan", icon: "📋", accent: "#10B981", bn: ["টাস্ক ও প্রুফ ম্যানেজার", "বাধ্যতামূলক কাজ, ডেডলাইন, সাবটাস্ক চেকলিস্ট ও কাজ শেষের প্রুফ সিস্টেম।"], en: ["Tasks & Proof Manager", "Manage mandatory tasks, deadlines, subtask checklists, and completion proofs."] },
-  { id: "routine", file: "screenshots/routine.png", cat: "plan", icon: "🗓️", accent: "#F59E0B", bn: ["ডেইলি রুটিন ও অ্যালার্ম", "Sun–Sat বার বা নির্দিষ্ট তারিখ সিলেক্ট করে রুটিন ব্লক ও ভয়েস অ্যালার্ম সেট করুন।"], en: ["Daily Routine & Alarms", "High-contrast weekday selector or specific date scheduling with voice alarms."] },
-  { id: "coach", file: "screenshots/coach.png", cat: "ai", icon: "🎯", accent: "#F59E0B", bn: ["AI Coach (হেডমাস্টার)", "বাংলা/ইংরেজি/বাংলিশ কমান্ডে টাস্ক, রুটিন, টাইমার ও ব্লকার কন্ট্রোল করুন।"], en: ["AI Coach (Headmaster)", "Control tasks, routines, timer, and app limits using Bangla/English/Banglish."] },
-  { id: "assistant", file: "screenshots/assistant.png", cat: "ai", icon: "💬", accent: "#14B8A6", bn: ["AI Assistant", "WhatsApp/SMS/Email ড্রাফট, YouTube প্লে, অ্যালার্ম, ম্যাপস ও স্ক্রিনশট রিডিং।"], en: ["AI Assistant", "Draft messages, play YouTube, set phone alarms, open Maps & read screenshots."] },
-  { id: "blocker", file: "screenshots/blocker.png", cat: "ai", icon: "🛡️", accent: "#EF4444", bn: ["অ্যাপ ব্লকার ও Ironclad", "যেকোনো অ্যাপ ব্লক করুন, ডেইলি লিমিট বসান বা নির্ধারিত সময়ের Ironclad লক চালু করুন।"], en: ["App Blocker & Ironclad", "Block apps, set daily usage limits, or trigger timed Ironclad lock."] },
-  { id: "reports", file: "screenshots/reports.png", cat: "more", icon: "📈", accent: "#3B82F6", bn: ["রিপোর্ট ও ডেইলি লগ", "অ্যাপ ব্যবহারের সময়, ফোকাস ইতিহাস ও প্রতিদিনের আত্ম-মূল্যায়ন।"], en: ["Reports & Daily Logs", "App usage analytics, focus history, and daily self-reflection logs."] },
-  { id: "settings", file: "screenshots/settings.png", cat: "more", icon: "⚙️", accent: "#5EEAD4", bn: ["সেটিংস, ভয়েস ও থিম", "নাম/ডাকনাম, ভয়েস স্টাইল, ৭টি থিম, Help গাইড, Google ব্যাকআপ ও About।"], en: ["Settings, Voice & Themes", "Nickname, voice controls, 7 themes, interactive guide, backup & developer info."] }
+  { id: "home", file: "screenshots/home.jpg", cat: "core", icon: "🏠", accent: "#14B8A6", bn: ["হোম ড্যাশবোর্ড", "প্রগ্রেস রিং, Quick Actions, স্ট্যাট কার্ড, সক্রিয় রুটিন ও Morning/Night ব্রিফিং কার্ড।"], en: ["Home Dashboard", "Progress ring, Quick Actions, stat cards, active routine & daily discipline briefing."] },
+  { id: "home_active", file: "screenshots/home_active.jpg", cat: "core", icon: "🟢", accent: "#10B981", bn: ["হোম (সক্রিয় ফোকাস বার)", "টাইমার চলাকালীন হোম পেজের উপরেই লাইভ FOCUSING ব্যানার ও অবশিষ্ট সময়।"], en: ["Home (Active Focus Bar)", "Live FOCUSING banner pinned on Home with real-time countdown during work sessions."] },
+  { id: "timer", file: "screenshots/timer.jpg", cat: "core", icon: "⏱️", accent: "#3B82F6", bn: ["ফোকাস টাইমার ও Rain Sound", "গভীর মনোযোগের জন্য বড় কাউন্টডাউন রিং, Rain Sound ও Pause/End কন্ট্রোল।"], en: ["Focus Timer & Rain Sound", "Clean circular countdown ring with ambient Rain Sound and instant Pause/End."] },
+  { id: "tasks", file: "screenshots/tasks.jpg", cat: "plan", icon: "📋", accent: "#10B981", bn: ["My Tasks ও প্রুফ ভেরিফাই", "সার্চ, All/Left/Done ফিল্টার, REQUIRED ব্যাজ, সরাসরি Focus ও Verify বাটন।"], en: ["My Tasks & Proof Verify", "Search, All/Left/Done filters, REQUIRED tags, direct Focus launch & proof verification."] },
+  { id: "routine", file: "screenshots/routine.jpg", cat: "plan", icon: "🗓️", accent: "#F59E0B", bn: ["ডেইলি রুটিন টাইমলাইন", "SUN–FRI ডেট স্ট্রিপ, অ্যালার্ম ও ভয়েস আইকনসহ সময়ভিত্তিক রুটিন ব্লক।"], en: ["Daily Routine Timeline", "Interactive date strip with time-blocked alarms and spoken voice reminders."] },
+  { id: "blocker_apps", file: "screenshots/blocker_apps.jpg", cat: "blocker", icon: "🛡️", accent: "#EF4444", bn: ["অ্যাপ ব্লকার — Apps তালিকা", "Facebook, YouTube, Instagram, TikTok-এ আলাদা টগল ও ডেইলি লিমিট।"], en: ["App Blocker — Apps List", "Per-app toggles and daily minute limits for Chrome, Facebook, Instagram, TikTok & YouTube."] },
+  { id: "blocker_rules", file: "screenshots/blocker_rules.jpg", cat: "blocker", icon: "🔒", accent: "#EF4444", bn: ["ব্লকার রুলস ও Ironclad লক", "Normal/Strict/Hard/Ironclad মোড, Timed Lockout (2h/4h/8h/Midnight) ও Anti-Tamper।"], en: ["Blocker Rules & Ironclad", "Mode switch, Global Daily Social Limit, Timed Lockout, Anti-Tamper & Partner PIN."] },
+  { id: "blocker_rewards", file: "screenshots/blocker_rewards.jpg", cat: "blocker", icon: "🎁", accent: "#F59E0B", bn: ["রিওয়ার্ড স্ক্রিন টাইম", "ফোকাস মিনিট জমিয়ে বিনোদন অ্যাপ আনলক করুন — Proofs, Ledger ও Overrides লগ।"], en: ["Reward Screen Time", "Earn leisure minutes through real focus work with Proofs, Ledger & Override tracking."] },
+  { id: "coach", file: "screenshots/coach.jpg", cat: "ai", icon: "🎯", accent: "#F59E0B", bn: ["AI Coach (শুরু পেজ)", "বাংলা হেডমাস্টার শুভেচ্ছা, ৪টি কুইক কার্ড ও এক-ক্লিক কমান্ড চিপস।"], en: ["AI Coach (Start Screen)", "Bengali Headmaster greeting with 4 one-tap task, limit, lock & review shortcuts."] },
+  { id: "coach_chat", file: "screenshots/coach_chat.jpg", cat: "ai", icon: "⚡", accent: "#F59E0B", bn: ["AI Coach লাইভ চ্যাট", "বাংলায় কমান্ড দিলে কড়া গাইডেন্স ও Start Focus / View Tasks / Shield অ্যাকশন বাটন।"], en: ["AI Coach Live Chat", "Real Bengali coaching reply with instant Start Focus, View Tasks & Open Shield actions."] },
+  { id: "assistant", file: "screenshots/assistant.jpg", cat: "ai", icon: "🤖", accent: "#14B8A6", bn: ["AI Assistant (শুরু পেজ)", "YouTube গান, অ্যালার্ম সেট, Maps ও কল এবং WhatsApp/SMS মেসেজ ড্রাফট কার্ড।"], en: ["AI Assistant (Start Screen)", "Quick cards for YouTube music, phone alarms, Maps/Calls, and drafted messages."] },
+  { id: "assistant_chat", file: "screenshots/assistant_chat.jpg", cat: "ai", icon: "💬", accent: "#14B8A6", bn: ["AI Assistant লাইভ চ্যাট", "বাংলায় বললেই সরাসরি ৬:৩০ AM অ্যালার্ম সেট ও Copy/Share/WhatsApp বাটন।"], en: ["AI Assistant Live Chat", "Sets a real 6:30 AM study alarm from a Bangla prompt with one-tap Share/WhatsApp."] },
+  { id: "reports", file: "screenshots/reports.jpg", cat: "more", icon: "📈", accent: "#3B82F6", bn: ["অ্যানালিটিক্স ও ফোকাস স্কোর", "Daily/Weekly/Monthly রিপোর্ট, Focus Score Breakdown, শেয়ার কার্ড ও চার্ট।"], en: ["Analytics & Focus Score", "Daily/Weekly/Monthly stats, score breakdown, shareable card & Focus vs Social chart."] },
+  { id: "settings", file: "screenshots/settings.jpg", cat: "more", icon: "⚙️", accent: "#5EEAD4", bn: ["সেটিংস, থিম ও ভাষা", "Cloud Sync, English/বাংলা/Banglish, কালার থিম প্রিভিউ, ভয়েস, Help ও About।"], en: ["Settings, Themes & Language", "Cloud sync, language switch, visual theme cards, voice tuning, Help & About."] },
+  { id: "profile", file: "screenshots/profile.jpg", cat: "more", icon: "👤", accent: "#3B82F6", bn: ["প্রোফাইল ও স্ট্রিক ডায়ালগ", "Google Sign-In, ডিসিপ্লিন স্কোর, স্ট্রিক, ফোকাস সময়, Share ও Settings শর্টকাট।"], en: ["Profile & Streak Dialog", "Google Sign-In sync, Discipline Score, streak, total focus, Share & Settings access."] }
+];
+
+const FAQS = [
+  {
+    bn: ["Focus Master কি সম্পূর্ণ ফ্রি?", "হ্যাঁ, অ্যাপটি ১০০% ফ্রি এবং সম্পূর্ণ অ্যাড-ফ্রি। কোনো সাবস্ক্রিপশন বা গোপন চার্জ নেই।"],
+    en: ["Is Focus Master completely free?", "Yes — 100% free and ad-free with no hidden subscriptions or paywalls."]
+  },
+  {
+    bn: ["ইন্টারনেট ছাড়া কি অ্যাপটি চলবে?", "হ্যাঁ। টাস্ক, ফোকাস টাইমার, ডেইলি রুটিন, ভয়েস অ্যালার্ম ও অ্যাপ ব্লকার সব অফলাইনেই চলে। কেবল Google Cloud সিঙ্ক ও অনলাইন AI উত্তরের জন্য ইন্টারনেট লাগে।"],
+    en: ["Does it work offline?", "Yes. Tasks, Focus Timer, Routines, Voice Alarms, and App Blocking all work offline. Internet is only needed for Google Cloud sync and online AI responses."]
+  },
+  {
+    bn: ["APK ইনস্টল করার সময় Play Protect সতর্কবার্তা দেয় কেন?", "অ্যাপটি এখনো Google Play Store-এ পাবলিশ করা হয়নি বলেই সাধারণ Android সিকিউরিটি বার্তা দেখায়। আপনি অফিসিয়াল focusmaster-app.vercel.app বা ডেভেলপারের লিংক থেকে নামালে নিরাপদে \"More details → Install anyway\" চাপতে পারেন।"],
+    en: ["Why does Play Protect warn during APK install?", "That prompt appears for any Android app installed outside Google Play Store. When downloaded from focusmaster-app.vercel.app or Mostafizar's official links, tap \"More details → Install anyway\"."]
+  },
+  {
+    bn: ["অ্যাপ ব্লকার কাজ করার জন্য কী কী অনুমতি দরকার?", "কোন অ্যাপ কখন চলছে তা বুঝতে Usage Access, ব্লক স্ক্রিন দেখাতে Display over other apps (Overlay) এবং অ্যালার্ম/টাইমারের জন্য Notifications চালু করতে হয়। কোনো ব্যক্তিগত ডেটা বিক্রি বা শেয়ার করা হয় না।"],
+    en: ["Which permissions are needed for the App Blocker?", "Usage Access detects distracting apps, Overlay shows the lock screen, and Notifications keep timers and voice alarms reliable. No personal data is ever sold or shared."]
+  },
+  {
+    bn: ["AI Coach আর AI Assistant-এর পার্থক্য কী?", "AI Coach অ্যাপের ভেতরের কড়া হেডমাস্টার (টাস্ক, টাইমার, Shield ও Ironclad লক কন্ট্রোল করে)। আর AI Assistant হলো বাইরের কাজের সহকারী (YouTube, Alarm, Maps, কল ও WhatsApp/SMS ড্রাফট)।"],
+    en: ["What's the difference between AI Coach and AI Assistant?", "AI Coach acts as your strict in-app Headmaster controlling tasks, timers, Shield & Ironclad lock. AI Assistant handles outside-app tasks like YouTube, alarms, Maps, calls, and message drafts."]
+  },
+  {
+    bn: ["নতুন আপডেট বা কোনো সমস্যা হলে কোথায় যোগাযোগ করবো?", "নিচের ডেভেলপার সেকশন থেকে সরাসরি Telegram, WhatsApp অথবা Linktree-তে Mostafizar Rahman-এর সাথে যোগাযোগ করতে পারবেন।"],
+    en: ["Where can I get updates or report an issue?", "Reach out directly to Mostafizar Rahman using Telegram, WhatsApp, or Linktree in the Developer section below."]
+  }
 ];
 
 const STEPS = [
@@ -256,6 +321,8 @@ const STEPS = [
 
 let currentLang = localStorage.getItem("fm_lang") || "bn";
 let currentFilter = "all";
+let currentLightboxList = SCREENS;
+let currentLightboxIdx = 0;
 let toastTimer = null;
 
 function showToast(msg) {
@@ -375,6 +442,20 @@ function renderSteps() {
   }).join("");
 }
 
+function renderFaqs() {
+  const list = document.getElementById("faqList");
+  if (!list) return;
+  list.innerHTML = FAQS.map((item, idx) => {
+    const [q, a] = item[currentLang];
+    return `
+      <details class="faq-item" ${idx === 0 ? "open" : ""}>
+        <summary>${q}</summary>
+        <p>${a}</p>
+      </details>
+    `;
+  }).join("");
+}
+
 function applyLanguage(lang) {
   currentLang = lang;
   localStorage.setItem("fm_lang", lang);
@@ -398,21 +479,330 @@ function applyLanguage(lang) {
   renderFeatures();
   renderScreenshots();
   renderSteps();
+  renderFaqs();
+  renderDemoPlaylist();
+  renderDemoScene(demoIndex, true);
 }
 
-function openLightbox(screenId) {
-  const screen = SCREENS.find(s => s.id === screenId);
+/* ==========================================
+   8-Scene Interactive Code-Animated Demo
+   ========================================== */
+const DEMO_DURATION_MS = 5600;
+let demoIndex = 0;
+let demoPlaying = true;
+let demoElapsed = 0;
+let demoTickHandle = null;
+let demoTimerHandle = null;
+
+const DEMO_SCENES = [
+  {
+    icon: "🏠",
+    badge: { bn: "দৃশ্য ১ • হোম", en: "Scene 1 • Home" },
+    title: { bn: "হোম ড্যাশবোর্ড ও ফোকাস স্কোর", en: "Home Dashboard & Focus Score" },
+    desc: {
+      bn: "প্রতিদিন অ্যাপ খুললেই নাম ধরে শুভেচ্ছা, আজকের ফোকাস স্কোর, স্ট্রিক ও রুটিন প্রগ্রেস এক নজরে দেখতে পাবেন।",
+      en: "Greeted by your name with today's live Focus Score, streak, and active routine progress."
+    },
+    render: (lang) => `
+      <div class="anim-scene">
+        <div class="as-header">
+          <span>${lang === "bn" ? "শুভ সন্ধ্যা, Mostafizar" : "Good Evening, Mostafizar"}</span>
+          <span class="as-pill">🔥 12d</span>
+        </div>
+        <div class="as-ring-wrap">
+          <svg viewBox="0 0 160 160">
+            <circle class="as-ring-bg" cx="80" cy="80" r="64"/>
+            <circle class="as-ring-fg" cx="80" cy="80" r="64"/>
+          </svg>
+          <div class="as-ring-center">
+            <strong>86</strong>
+            <small>${lang === "bn" ? "ফোকাস স্কোর" : "Focus Score"}</small>
+          </div>
+        </div>
+        <div class="as-grid-2">
+          <div class="as-card"><small style="color:var(--text-sec)">${lang === "bn" ? "ফোকাস" : "Focused"}</small><br><strong>2h 40m</strong></div>
+          <div class="as-card"><small style="color:var(--text-sec)">${lang === "bn" ? "ব্লকড" : "Blocked"}</small><br><strong style="color:var(--crimson)">14x</strong></div>
+        </div>
+        <div class="as-card" style="border-color:var(--teal);background:var(--teal-container)">
+          ${lang === "bn" ? "✨ Morning Briefing আপনার নাম ধরে প্রতিদিন অনুপ্রেরণা দেবে।" : "✨ Daily Morning Briefing greets you by name."}
+        </div>
+      </div>`
+  },
+  {
+    icon: "⏱️",
+    badge: { bn: "দৃশ্য ২ • টাইমার", en: "Scene 2 • Focus Timer" },
+    title: { bn: "Pomodoro ফোকাস টাইমার", en: "Pomodoro Focus Timer" },
+    desc: {
+      bn: "এক ক্লিকে ২৫ মিনিট বা নিজের মতো টাইমার চালু করুন — চলাকালীন Shield সব সোশ্যাল অ্যাপ বন্ধ রাখবে।",
+      en: "Start a 25-min or custom focus sprint while Shield automatically silences distracting apps."
+    },
+    render: (lang) => `
+      <div class="anim-scene">
+        <div class="as-header">
+          <span>${lang === "bn" ? "ডিপ ফোকাস সেশন" : "Deep Focus Session"}</span>
+          <span class="as-pill blue">${lang === "bn" ? "SHIELD ON" : "SHIELD ON"}</span>
+        </div>
+        <div class="as-ring-wrap">
+          <svg viewBox="0 0 160 160">
+            <circle class="as-ring-bg" cx="80" cy="80" r="64"/>
+            <circle class="as-ring-fg timer-ring" cx="80" cy="80" r="64"/>
+          </svg>
+          <div class="as-ring-center">
+            <strong id="demoLiveClock">25:00</strong>
+            <small>${lang === "bn" ? "চলছে..." : "Focusing..."}</small>
+          </div>
+        </div>
+        <div class="as-wave"><span></span><span></span><span></span><span></span><span></span></div>
+        <div class="as-card" style="text-align:center">
+          ${lang === "bn" ? "🚫 Facebook, Instagram ও Reels টাইমার চলাকালীন লক" : "🚫 Social apps locked until timer ends"}
+        </div>
+      </div>`
+  },
+  {
+    icon: "✅",
+    badge: { bn: "দৃশ্য ৩ • টাস্ক", en: "Scene 3 • Tasks" },
+    title: { bn: "টাস্ক, সাবটাস্ক ও প্রুফ সিস্টেম", en: "Tasks, Subtasks & Proof" },
+    desc: {
+      bn: "বাধ্যতামূলক কাজগুলো চেকলিস্ট আকারে সাজান এবং একের পর এক শেষ করে প্রগ্রেস পূরণ করুন।",
+      en: "Check off mandatory tasks and subtasks with optional photo, note, or session proof."
+    },
+    render: (lang) => `
+      <div class="anim-scene">
+        <div class="as-header">
+          <span>${lang === "bn" ? "আজকের কাজ" : "Today's Tasks"}</span>
+          <span class="as-pill">${lang === "bn" ? "৩ / ৩" : "3 / 3"}</span>
+        </div>
+        <div class="as-task-row"><span class="as-check">✓</span><span>${lang === "bn" ? "অফিস ডিজাইন রিপোর্ট জমা" : "Finish office design report"}</span></div>
+        <div class="as-task-row"><span class="as-check d2">✓</span><span>${lang === "bn" ? "৩০ মিনিট ইংরেজি প্র্যাকটিস" : "30 min English practice"}</span></div>
+        <div class="as-task-row"><span class="as-check d3">✓</span><span>${lang === "bn" ? "বিকালে এক্সারসাইজ ও হাঁটা" : "Evening workout & walk"}</span></div>
+        <div class="as-card" style="margin-top:auto;border-color:var(--emerald);background:rgba(16,185,129,0.14)">
+          <strong style="color:#34D399">${lang === "bn" ? "🎉 দারুণ! সব বাধ্যতামূলক কাজ শেষ।" : "🎉 Awesome! All mandatory tasks done."}</strong>
+        </div>
+      </div>`
+  },
+  {
+    icon: "⏰",
+    badge: { bn: "দৃশ্য ৪ • রুটিন", en: "Scene 4 • Routine" },
+    title: { bn: "ডেইলি রুটিন ও ভয়েস অ্যালার্ম", en: "Routine & Voice Alarms" },
+    desc: {
+      bn: "Sun–Sat বার বা নির্দিষ্ট তারিখ বেছে নিন — সময় হলে অ্যালার্ম বেজে আপনার নাম ধরে কথা বলে ডাকবে।",
+      en: "Pick weekdays or a date — when it's time, your alarm chimes and speaks your name."
+    },
+    render: (lang) => `
+      <div class="anim-scene">
+        <div class="as-header">
+          <span>${lang === "bn" ? "সকালের রুটিন" : "Morning Routine"}</span>
+          <span class="as-pill amber">07:00 AM</span>
+        </div>
+        <div class="as-days-row">
+          <span class="as-day-chip on">S</span><span class="as-day-chip on">M</span><span class="as-day-chip on">T</span><span class="as-day-chip on">W</span><span class="as-day-chip on">T</span><span class="as-day-chip">F</span><span class="as-day-chip on">S</span>
+        </div>
+        <div class="as-bell">🔔</div>
+        <div class="as-wave"><span></span><span></span><span></span><span></span><span></span></div>
+        <div class="as-card" style="border-color:var(--amber);text-align:center">
+          ${lang === "bn" ? "“Mostafizar, এখন সকাল ৭টা — তোমার Study ব্লক শুরু করার সময়!”" : "“Mostafizar, it's 7:00 AM — time to start your Study block!”"}
+        </div>
+      </div>`
+  },
+  {
+    icon: "🎯",
+    badge: { bn: "দৃশ্য ৫ • AI Coach", en: "Scene 5 • AI Coach" },
+    title: { bn: "কড়া হেডমাস্টার AI Coach", en: "Strict Headmaster AI Coach" },
+    desc: {
+      bn: "বাংলা, ইংরেজি বা বাংলিশে শুধু 'office shuru' লিখলেই একসাথে টাইমার, Shield ও ব্লকার চালু করে দেয়।",
+      en: "Just type 'office shuru' in Banglish/English/Bangla to launch timer, Shield & app blocking together."
+    },
+    render: (lang) => `
+      <div class="anim-scene">
+        <div class="as-header">
+          <span>🎯 AI Coach</span>
+          <span class="as-pill amber">${lang === "bn" ? "কড়া মোড" : "STRICT"}</span>
+        </div>
+        <div class="as-bubble user">${lang === "bn" ? "office shuru — 25 min focus!" : "Start work — 25 min focus!"}</div>
+        <div class="as-bubble ai">${lang === "bn" ? "শাবাশ Mostafizar! ফোন রাখো, এখনই সব ডিস্ট্র্যাকশন বন্ধ করে ২৫ মিনিটের ফোকাস শুরু করছি।" : "Great call, Mostafizar! Distractions are locked. Starting your 25-min focus sprint now."}</div>
+        <div class="as-action-chip a1">✓ ${lang === "bn" ? "Focus Timer (25 min) চালু" : "Focus Timer (25 min) ON"}</div>
+        <div class="as-action-chip a2">✓ ${lang === "bn" ? "App Shield চালু" : "App Shield ON"}</div>
+        <div class="as-action-chip a3">✓ ${lang === "bn" ? "সব সোশ্যাল অ্যাপ ব্লক" : "All Social Apps Blocked"}</div>
+      </div>`
+  },
+  {
+    icon: "💬",
+    badge: { bn: "দৃশ্য ৬ • AI Assistant", en: "Scene 6 • AI Assistant" },
+    title: { bn: "স্মার্ট AI Assistant", en: "Outside-App AI Assistant" },
+    desc: {
+      bn: "WhatsApp/SMS ড্রাফট, YouTube-এ গান চালানো, অ্যালার্ম, ম্যাপস ও ছবি/স্ক্রিনশট পড়ার কাজ করে।",
+      en: "Drafts messages, plays YouTube, sets alarms, searches Maps, and reads screenshots."
+    },
+    render: (lang) => `
+      <div class="anim-scene">
+        <div class="as-header">
+          <span>🤖 AI Assistant</span>
+          <span class="as-pill">${lang === "bn" ? "সহকারী" : "HELPER"}</span>
+        </div>
+        <div class="as-bubble user">${lang === "bn" ? "WhatsApp e boss ke likho ami 10 min late hobo" : "Draft a WhatsApp message saying I'll be 10 min late"}</div>
+        <div class="as-bubble ai">${lang === "bn" ? "জি Mostafizar! মেসেজ তৈরি করেছি: “স্যার, রাস্তায় জ্যাম থাকার কারণে আমার পৌঁছাতে ১০ মিনিট দেরি হবে।”" : "Sure, Mostafizar! Draft ready: “Hi, I'm stuck in traffic and will be about 10 minutes late.”"}</div>
+        <div class="as-action-chip a1">✓ ${lang === "bn" ? "WhatsApp প্রি-ফিল ওপেন" : "Open WhatsApp Pre-filled"}</div>
+        <div class="as-action-chip a2">✓ ${lang === "bn" ? "YouTube, Maps ও Alarm সাপোর্ট" : "YouTube, Maps & Alarms Ready"}</div>
+      </div>`
+  },
+  {
+    icon: "🛡️",
+    badge: { bn: "দৃশ্য ৭ • ব্লকার", en: "Scene 7 • App Blocker" },
+    title: { bn: "অ্যাপ ব্লকার ও Ironclad লক", en: "App Blocker & Ironclad Lock" },
+    desc: {
+      bn: "সোশ্যাল মিডিয়ায় ঢুকতে গেলেই লাল Shield সতর্কবার্তা ও ভয়েস ওয়ার্নিং দিয়ে কাজে ফিরিয়ে আনে।",
+      en: "Trying to open a blocked app triggers the Shield warning screen and voice reminder."
+    },
+    render: (lang) => `
+      <div class="anim-scene">
+        <div class="as-header">
+          <span>🛡️ ${lang === "bn" ? "সতর্কবার্তা" : "BLOCKED"}</span>
+          <span class="as-pill red">IRONCLAD</span>
+        </div>
+        <div class="as-shield-slam">
+          <div class="as-shield-icon">🔒</div>
+          <h4 style="margin:8px 0 4px;color:#FCA5A5">${lang === "bn" ? "Instagram এখন লক!" : "Instagram is Locked!"}</h4>
+          <p style="margin:0;font-size:0.8rem;color:var(--text-sec)">${lang === "bn" ? "Mostafizar, আগে তোমার জরুরি কাজ শেষ করো।" : "Mostafizar, finish your priority task first."}</p>
+        </div>
+        <div class="as-card" style="margin-top:auto">
+          <small style="color:var(--text-sec)">${lang === "bn" ? "আজকের সোশ্যাল লিমিট" : "Daily Social Limit"}</small>
+          <div class="mini-bar"><span style="width:100%;background:var(--crimson)"></span></div>
+          <small style="color:#F87171">30 / 30 min</small>
+        </div>
+      </div>`
+  },
+  {
+    icon: "📈",
+    badge: { bn: "দৃশ্য ৮ • রিপোর্ট", en: "Scene 8 • Reports" },
+    title: { bn: "সাপ্তাহিক রিপোর্ট ও ৭টি থিম", en: "Reports & 7 Live Themes" },
+    desc: {
+      bn: "সপ্তাহের প্রতিদিনের ফোকাস সময়, ডেইলি লগ ও Google ব্যাকআপসহ ৭টি সুন্দর কালার থিম।",
+      en: "Weekly focus analytics, daily reflection logs, Google cloud backup, and 7 app themes."
+    },
+    render: (lang) => `
+      <div class="anim-scene">
+        <div class="as-header">
+          <span>${lang === "bn" ? "সাপ্তাহিক ফোকাস" : "Weekly Focus"}</span>
+          <span class="as-pill">+28% ↑</span>
+        </div>
+        <div class="as-chart">
+          <div class="as-bar-col"><div class="as-bar" style="height:42%;animation-delay:0.05s"></div><small>S</small></div>
+          <div class="as-bar-col"><div class="as-bar" style="height:68%;animation-delay:0.12s"></div><small>M</small></div>
+          <div class="as-bar-col"><div class="as-bar" style="height:55%;animation-delay:0.19s"></div><small>T</small></div>
+          <div class="as-bar-col"><div class="as-bar" style="height:82%;animation-delay:0.26s"></div><small>W</small></div>
+          <div class="as-bar-col"><div class="as-bar" style="height:74%;animation-delay:0.33s"></div><small>T</small></div>
+          <div class="as-bar-col"><div class="as-bar" style="height:92%;animation-delay:0.4s"></div><small>F</small></div>
+          <div class="as-bar-col"><div class="as-bar" style="height:86%;animation-delay:0.47s"></div><small>S</small></div>
+        </div>
+        <div class="as-card" style="text-align:center">
+          ${lang === "bn" ? "☁️ Google Cloud Sync ও ৭টি কালার থিম সবসময় প্রস্তুত" : "☁️ Google Cloud Sync & 7 custom themes ready"}
+        </div>
+      </div>`
+  }
+];
+
+function renderDemoPlaylist() {
+  const playlist = document.getElementById("demoPlaylist");
+  if (!playlist) return;
+  playlist.innerHTML = DEMO_SCENES.map((s, idx) => `
+    <button type="button" class="demo-scene-btn ${idx === demoIndex ? "active" : ""}" data-scene-idx="${idx}">
+      <span class="ds-icon">${s.icon}</span>
+      <span>${s.title[currentLang]}</span>
+    </button>
+  `).join("");
+  playlist.querySelectorAll(".demo-scene-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      renderDemoScene(Number(btn.dataset.sceneIdx), true);
+    });
+  });
+}
+
+function renderDemoScene(idx, resetProgress) {
+  const screenEl = document.getElementById("demoScreen");
+  if (!screenEl) return;
+  demoIndex = (idx + DEMO_SCENES.length) % DEMO_SCENES.length;
+  const scene = DEMO_SCENES[demoIndex];
+  screenEl.innerHTML = scene.render(currentLang);
+  document.getElementById("demoSceneBadge").textContent = scene.badge[currentLang];
+  document.getElementById("demoSceneTitle").textContent = scene.title[currentLang];
+  document.getElementById("demoSceneDesc").textContent = scene.desc[currentLang];
+  document.getElementById("demoCounter").textContent = `${demoIndex + 1} / ${DEMO_SCENES.length}`;
+
+  document.querySelectorAll("#demoPlaylist .demo-scene-btn").forEach((b, i) => {
+    b.classList.toggle("active", i === demoIndex);
+  });
+  document.querySelectorAll(".demo-nav-bar .dnb-item").forEach(el => {
+    const target = Number(el.dataset.dnb);
+    const activeMap = [0, 1, 2, 2, 4, 4, 6, 0];
+    el.classList.toggle("active", target === activeMap[demoIndex]);
+  });
+
+  if (resetProgress) {
+    demoElapsed = 0;
+    const fill = document.getElementById("demoProgressFill");
+    if (fill) fill.style.width = "0%";
+  }
+
+  // Live ticking clock on Focus Timer scene
+  clearInterval(demoTimerHandle);
+  if (demoIndex === 1) {
+    let sec = 25 * 60;
+    demoTimerHandle = setInterval(() => {
+      const clock = document.getElementById("demoLiveClock");
+      if (!clock) { clearInterval(demoTimerHandle); return; }
+      sec = Math.max(0, sec - 1);
+      const m = String(Math.floor(sec / 60)).padStart(2, "0");
+      const s = String(sec % 60).padStart(2, "0");
+      clock.textContent = `${m}:${s}`;
+    }, 1000);
+  }
+}
+
+function startDemoLoop() {
+  clearInterval(demoTickHandle);
+  demoTickHandle = setInterval(() => {
+    if (!demoPlaying) return;
+    demoElapsed += 100;
+    const pct = Math.min(100, (demoElapsed / DEMO_DURATION_MS) * 100);
+    const fill = document.getElementById("demoProgressFill");
+    if (fill) fill.style.width = `${pct}%`;
+    if (demoElapsed >= DEMO_DURATION_MS) {
+      renderDemoScene(demoIndex + 1, true);
+    }
+  }, 100);
+}
+
+function renderLightboxFrame() {
+  const screen = currentLightboxList[currentLightboxIdx];
   if (!screen) return;
   const [title, desc] = screen[currentLang];
   const body = document.getElementById("lightboxBody");
   body.innerHTML = `<img src="${screen.file}" alt="${title}" id="lbImg" />`;
   const img = document.getElementById("lbImg");
   img.addEventListener("error", () => {
-    body.innerHTML = `<div style="max-width:290px;aspect-ratio:9/17;margin:0 auto">${buildFallbackMarkup(screen)}</div>`;
+    body.innerHTML = `<div style="max-width:290px;aspect-ratio:9/19.5;margin:0 auto">${buildFallbackMarkup(screen)}</div>`;
   });
+  document.getElementById("lightboxCounter").textContent = `${currentLightboxIdx + 1} / ${currentLightboxList.length}`;
   document.getElementById("lightboxTitle").textContent = `${screen.icon} ${title}`;
   document.getElementById("lightboxDesc").textContent = desc;
+  const showNav = currentLightboxList.length > 1;
+  document.getElementById("lbPrevBtn").style.visibility = showNav ? "visible" : "hidden";
+  document.getElementById("lbNextBtn").style.visibility = showNav ? "visible" : "hidden";
+}
+
+function openLightbox(screenId) {
+  currentLightboxList = currentFilter === "all" ? SCREENS : SCREENS.filter(s => s.cat === currentFilter);
+  const idx = currentLightboxList.findIndex(s => s.id === screenId);
+  if (idx === -1) return;
+  currentLightboxIdx = idx;
+  renderLightboxFrame();
   document.getElementById("lightboxModal").hidden = false;
+}
+
+function stepLightbox(delta) {
+  if (!currentLightboxList.length) return;
+  currentLightboxIdx = (currentLightboxIdx + delta + currentLightboxList.length) % currentLightboxList.length;
+  renderLightboxFrame();
 }
 
 function openLegal(type) {
@@ -427,6 +817,15 @@ function openLegal(type) {
 document.addEventListener("DOMContentLoaded", () => {
   renderThemeSwatches();
   applyLanguage(currentLang);
+  startDemoLoop();
+
+  // Demo controls
+  document.getElementById("demoPrevBtn").addEventListener("click", () => renderDemoScene(demoIndex - 1, true));
+  document.getElementById("demoNextBtn").addEventListener("click", () => renderDemoScene(demoIndex + 1, true));
+  document.getElementById("demoPlayBtn").addEventListener("click", () => {
+    demoPlaying = !demoPlaying;
+    document.getElementById("demoPlayBtn").textContent = demoPlaying ? "⏸" : "▶";
+  });
 
   // Language toggle
   document.getElementById("langToggle").addEventListener("click", () => {
@@ -448,18 +847,21 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
-  // Interactive Discipline Mode Ring Preview
-  document.querySelectorAll(".mode-dot-btn").forEach(btn => {
-    btn.addEventListener("click", () => {
-      const mode = DISCIPLINE_MODES[btn.dataset.mode];
-      if (!mode) return;
-      document.querySelectorAll(".mode-dot-btn").forEach(b => b.classList.remove("active"));
-      btn.classList.add("active");
-      document.getElementById("heroModeRing").style.borderColor = mode.color;
-      const pill = document.getElementById("heroModePill");
-      pill.textContent = mode.label;
-      pill.style.background = mode.color;
-      pill.style.color = btn.dataset.mode === "DEEP_FOCUS" ? "#111" : "#fff";
+  // Hero Real Screenshot Switcher
+  const heroImg = document.getElementById("heroPreviewImg");
+  const heroBadge = document.getElementById("heroLiveBadge");
+  document.querySelectorAll(".hero-shot-switcher .shot-tab").forEach(tab => {
+    tab.addEventListener("click", () => {
+      const nextSrc = tab.dataset.shot;
+      if (!heroImg || !nextSrc) return;
+      document.querySelectorAll(".hero-shot-switcher .shot-tab").forEach(t => t.classList.remove("active"));
+      tab.classList.add("active");
+      heroImg.classList.add("fading");
+      setTimeout(() => {
+        heroImg.src = nextSrc;
+        heroBadge.textContent = `🟢 ${tab.dataset.label}`;
+        heroImg.classList.remove("fading");
+      }, 140);
     });
   });
 
@@ -501,13 +903,27 @@ document.addEventListener("DOMContentLoaded", () => {
     showToast(I18N[currentLang].copiedToast);
   });
 
-  // Modals
+  // Lightbox controls & touch swipe
+  const lightboxModal = document.getElementById("lightboxModal");
   document.getElementById("closeLightboxBtn").addEventListener("click", () => {
-    document.getElementById("lightboxModal").hidden = true;
+    lightboxModal.hidden = true;
   });
-  document.getElementById("lightboxModal").addEventListener("click", e => {
+  document.getElementById("lbPrevBtn").addEventListener("click", () => stepLightbox(-1));
+  document.getElementById("lbNextBtn").addEventListener("click", () => stepLightbox(1));
+  lightboxModal.addEventListener("click", e => {
     if (e.target.id === "lightboxModal") e.currentTarget.hidden = true;
   });
+
+  let touchStartX = 0;
+  lightboxModal.addEventListener("touchstart", e => {
+    touchStartX = e.changedTouches[0].screenX;
+  }, { passive: true });
+  lightboxModal.addEventListener("touchend", e => {
+    const dx = e.changedTouches[0].screenX - touchStartX;
+    if (Math.abs(dx) > 48) stepLightbox(dx < 0 ? 1 : -1);
+  }, { passive: true });
+
+  // Legal modals
   document.getElementById("openPrivacyBtn").addEventListener("click", () => openLegal("privacy"));
   document.getElementById("openTermsBtn").addEventListener("click", () => openLegal("terms"));
   document.getElementById("closeLegalBtn").addEventListener("click", () => {
@@ -516,10 +932,39 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("legalModal").addEventListener("click", e => {
     if (e.target.id === "legalModal") e.currentTarget.hidden = true;
   });
+
   document.addEventListener("keydown", e => {
     if (e.key === "Escape") {
-      document.getElementById("lightboxModal").hidden = true;
+      lightboxModal.hidden = true;
       document.getElementById("legalModal").hidden = true;
+    } else if (!lightboxModal.hidden && e.key === "ArrowLeft") {
+      stepLightbox(-1);
+    } else if (!lightboxModal.hidden && e.key === "ArrowRight") {
+      stepLightbox(1);
     }
   });
+
+  // Back to Top floating button
+  const topBtn = document.getElementById("backToTopBtn");
+  window.addEventListener("scroll", () => {
+    topBtn.hidden = window.scrollY < 480;
+  }, { passive: true });
+  topBtn.addEventListener("click", () => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+
+  // Subtle scroll reveal with safe fallback
+  const revealTargets = document.querySelectorAll(".section .section-head, .mode-card, .feature-card, .download-card, .dev-card");
+  if ("IntersectionObserver" in window) {
+    revealTargets.forEach(el => el.classList.add("reveal"));
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("in-view");
+          io.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.1 });
+    revealTargets.forEach(el => io.observe(el));
+  }
 });

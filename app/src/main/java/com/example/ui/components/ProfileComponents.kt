@@ -87,7 +87,7 @@ fun disciplineModeColor(mode: DisciplineMode): Color {
     }
 }
 
-const val FOCUS_MASTER_WEBSITE_URL = "https://focusmaster.vercel.app"
+const val FOCUS_MASTER_WEBSITE_URL = "https://focusmaster-app.vercel.app"
 
 fun shareFocusMasterApp(context: Context, language: UiLanguage) {
     val version = BuildConfig.VERSION_NAME

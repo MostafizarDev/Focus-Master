@@ -9,7 +9,7 @@
   <meta property="og:title" content="Focus Master — v2.3.0" />
   <meta property="og:description" content="Daily tasks, focus timer, routine alarms, AI Coach & Assistant, and distracting app blocking — all in one disciplined Android command center." />
   <meta property="og:image" content="assets/logo.jpg" />
-  <meta property="og:url" content="https://focusmaster.vercel.app" />
+  <meta property="og:url" content="https://focusmaster-app.vercel.app" />
   <meta property="og:type" content="website" />
   <link rel="icon" type="image/jpeg" href="assets/logo.jpg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -33,9 +33,11 @@
       </a>
 
       <nav class="nav-links" aria-label="Primary Navigation">
+        <a href="#live-demo" data-i18n="navDemo">লাইভ ডেমো</a>
         <a href="#features" data-i18n="navFeatures">ফিচার</a>
         <a href="#screenshots" data-i18n="navScreens">স্ক্রিনশট</a>
         <a href="#guide" data-i18n="navGuide">ব্যবহারবিধি</a>
+        <a href="#faq" data-i18n="navFaq">FAQ</a>
         <a href="#download" data-i18n="navDownload">ডাউনলোড</a>
         <a href="#developer" data-i18n="navDev">ডেভেলপার</a>
       </nav>
@@ -53,10 +55,12 @@
     </div>
 
     <div class="mobile-nav" id="mobileNav" hidden>
+      <a href="#live-demo" data-i18n="navDemo">লাইভ ডেমো</a>
       <a href="#features" data-i18n="navFeatures">ফিচার</a>
       <a href="#screenshots" data-i18n="navScreens">স্ক্রিনশট</a>
       <a href="#guide" data-i18n="navGuide">ব্যবহারবিধি</a>
       <a href="#ai-section" data-i18n="navAi">AI ও ভয়েস</a>
+      <a href="#faq" data-i18n="navFaq">FAQ</a>
       <a href="#download" data-i18n="navDownload">ডাউনলোড</a>
       <a href="#developer" data-i18n="navDev">ডেভেলপার</a>
     </div>
@@ -108,55 +112,23 @@
           </div>
         </div>
 
-        <!-- Interactive App Phone Preview -->
+        <!-- Real App Screenshot Preview -->
         <div class="hero-visual">
-          <div class="phone-frame hero-phone">
-            <div class="phone-notch"></div>
-            <div class="phone-screen">
-              <div class="mock-header">
-                <div class="mock-brand">
-                  <img src="assets/logo.jpg" alt="" />
-                  <div>
-                    <strong>Focus Master</strong>
-                    <small data-i18n="mockGreeting">শুভ সন্ধ্যা, Mostafizar</small>
-                  </div>
-                </div>
-                <span class="mock-avatar-ring" id="heroModeRing">M</span>
+          <div class="hero-phone-wrap">
+            <span class="hero-float-pill top-pill" id="heroLiveBadge">🟢 Live App • v2.3.0</span>
+            <div class="phone-frame hero-phone">
+              <div class="phone-notch"></div>
+              <div class="hero-screen-box">
+                <img src="screenshots/home_active.jpg" alt="Focus Master Live App Screen" id="heroPreviewImg" />
               </div>
-
-              <div class="mock-banner">
-                <img src="assets/banner.jpg" alt="Focus Master Atmosphere" />
-                <div class="mock-banner-overlay">
-                  <span class="mock-pill" id="heroModePill">STRICT MODE</span>
-                  <strong data-i18n="mockFocusScore">আজকের ফোকাস স্কোর</strong>
-                  <div class="mock-score-row">
-                    <span class="mock-score-num">86</span>
-                    <span class="mock-score-sub">/ 100 • 🔥 12 <span data-i18n="mockStreak">দিন স্ট্রিক</span></span>
-                  </div>
-                </div>
+              <div class="hero-shot-switcher" role="tablist" aria-label="Quick app preview">
+                <button type="button" class="shot-tab active" data-shot="screenshots/home_active.jpg" data-label="Home • Active Focus">Home</button>
+                <button type="button" class="shot-tab" data-shot="screenshots/timer.jpg" data-label="Pomodoro Timer">Timer</button>
+                <button type="button" class="shot-tab" data-shot="screenshots/blocker_rules.jpg" data-label="Ironclad Blocker">Blocker</button>
+                <button type="button" class="shot-tab" data-shot="screenshots/coach_chat.jpg" data-label="AI Coach (Bangla)">Coach</button>
               </div>
-
-              <div class="mock-cards">
-                <div class="mock-mini-card">
-                  <span class="mini-label" data-i18n="mockFocusTime">আজকের ফোকাস</span>
-                  <strong>2h 40m</strong>
-                  <div class="mini-bar"><span style="width:74%"></span></div>
-                </div>
-                <div class="mock-mini-card">
-                  <span class="mini-label" data-i18n="mockBlocked">ব্লক করা হয়েছে</span>
-                  <strong class="text-crimson">14x</strong>
-                  <small data-i18n="mockSaved">সময় বেঁচেছে</small>
-                </div>
-              </div>
-
-              <div class="mock-mode-switcher">
-                <button type="button" class="mode-dot-btn" data-mode="NORMAL" title="Normal">N</button>
-                <button type="button" class="mode-dot-btn active" data-mode="STRICT" title="Strict">S</button>
-                <button type="button" class="mode-dot-btn" data-mode="DEEP_FOCUS" title="Deep Focus">D</button>
-                <button type="button" class="mode-dot-btn" data-mode="IRONCLAD" title="Ironclad">I</button>
-              </div>
-              <p class="mock-hint" data-i18n="mockHint">উপরের মোড বাটনে ক্লিক করে রিং-কালার প্রিভিউ দেখুন</p>
             </div>
+            <p class="mock-hint" data-i18n="mockHint">উপরের বাটনে ক্লিক করে আসল অ্যাপের পেজ পরিবর্তন করে দেখুন</p>
           </div>
         </div>
       </div>
@@ -222,20 +194,68 @@
       </div>
     </section>
 
+    <!-- Interactive Animated Full-App Walkthrough Player -->
+    <section class="section" id="live-demo">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-tag" data-i18n="demoTag">🎬 লাইভ অ্যানিমেটেড ডেমো</span>
+          <h2 data-i18n="demoTitle">অ্যাপটি কীভাবে কাজ করে — এক নজরে দেখুন</h2>
+          <p data-i18n="demoSub">ভিডিওর মতোই স্বয়ংক্রিয়ভাবে চলবে। নিচের যে কোনো ফিচারে ক্লিক করে সরাসরি অ্যানিমেশন দেখতে পারবেন।</p>
+        </div>
+
+        <div class="demo-stage">
+          <div class="demo-phone-col">
+            <div class="phone-frame demo-phone">
+              <div class="phone-notch"></div>
+              <div class="demo-progress-track">
+                <div class="demo-progress-fill" id="demoProgressFill"></div>
+              </div>
+              <div class="demo-screen" id="demoScreen"></div>
+              <div class="demo-nav-bar">
+                <span class="dnb-item" data-dnb="0">🏠</span>
+                <span class="dnb-item" data-dnb="1">⏱️</span>
+                <span class="dnb-item" data-dnb="2">✅</span>
+                <span class="dnb-item" data-dnb="4">🤖</span>
+                <span class="dnb-item" data-dnb="6">🛡️</span>
+              </div>
+            </div>
+
+            <div class="demo-controls">
+              <button type="button" class="demo-ctrl-btn" id="demoPrevBtn" aria-label="Previous scene">⏮</button>
+              <button type="button" class="demo-ctrl-btn demo-play-btn" id="demoPlayBtn" aria-label="Play or pause">⏸</button>
+              <button type="button" class="demo-ctrl-btn" id="demoNextBtn" aria-label="Next scene">⏭</button>
+              <span class="demo-counter" id="demoCounter">1 / 8</span>
+            </div>
+          </div>
+
+          <div class="demo-info-col">
+            <div class="demo-active-card">
+              <div class="demo-scene-badge" id="demoSceneBadge">Scene 1 • Home</div>
+              <h3 id="demoSceneTitle">হোম ড্যাশবোর্ড</h3>
+              <p id="demoSceneDesc">প্রতিদিন অ্যাপ খুললেই ফোকাস স্কোর, স্ট্রিক ও রুটিন প্রগ্রেস এক নজরে।</p>
+            </div>
+
+            <div class="demo-playlist" id="demoPlaylist" role="tablist" aria-label="Demo Scenes"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- Screenshots Gallery (All Pages) -->
     <section class="section" id="screenshots">
       <div class="container">
         <div class="section-head">
-          <span class="section-tag" data-i18n="screenTag">অ্যাপ গ্যালারি</span>
-          <h2 data-i18n="screenTitle">অ্যাপের প্রতিটি পেজ দেখে নিন</h2>
-          <p data-i18n="screenSub">যে কোনো স্ক্রিনশটে ক্লিক করে বড় করে দেখুন। রিয়েল স্ক্রিনশট <code>screenshots/</code> ফোল্ডারে রাখলে স্বয়ংক্রিয়ভাবে এখানে দেখাবে।</p>
+          <span class="section-tag" data-i18n="screenTag">আসল অ্যাপ স্ক্রিনশট • ১৫টি পেজ</span>
+          <h2 data-i18n="screenTitle">Focus Master-এর প্রতিটি পেজ দেখে নিন</h2>
+          <p data-i18n="screenSub">যে কোনো স্ক্রিনশটে ক্লিক করে বড় করে দেখুন এবং ◀ ▶ বাটন বা কীবোর্ড দিয়ে সব পেজ ঘুরে দেখুন।</p>
         </div>
 
         <div class="filter-tabs" id="screenFilterTabs" role="tablist">
-          <button class="filter-tab active" data-filter="all" data-i18n="filterAll">সব পেজ</button>
+          <button class="filter-tab active" data-filter="all" data-i18n="filterAll">সব পেজ (১৫)</button>
           <button class="filter-tab" data-filter="core" data-i18n="filterCore">হোম ও ফোকাস</button>
           <button class="filter-tab" data-filter="plan" data-i18n="filterPlan">টাস্ক ও রুটিন</button>
-          <button class="filter-tab" data-filter="ai" data-i18n="filterAi">AI ও ব্লকার</button>
+          <button class="filter-tab" data-filter="blocker" data-i18n="filterBlocker">ব্লকার ও রিওয়ার্ড</button>
+          <button class="filter-tab" data-filter="ai" data-i18n="filterAi">AI Coach ও Assistant</button>
           <button class="filter-tab" data-filter="more" data-i18n="filterMore">রিপোর্ট ও সেটিংস</button>
         </div>
 
@@ -303,7 +323,7 @@
                 <span>📦 v2.3.0 (Build 5)</span>
                 <span>🤖 Android 7.0+</span>
                 <span>🛡️ No Ads</span>
-                <span>🌐 focusmaster.vercel.app</span>
+                <span>🌐 focusmaster-app.vercel.app</span>
               </div>
             </div>
           </div>
@@ -319,6 +339,13 @@
             </button>
           </div>
 
+          <div class="changelog-strip">
+            <div class="changelog-head">
+              <strong data-i18n="changelogTitle">✨ v2.3.0-এ নতুন যা যুক্ত হয়েছে</strong>
+            </div>
+            <ul id="changelogList" data-i18n-list="changelogItems"></ul>
+          </div>
+
           <details class="install-help">
             <summary data-i18n="dlHelpTitle">APK ইনস্টল করতে সমস্যা হলে ক্লিক করুন</summary>
             <p data-i18n="dlHelpBody">
@@ -329,8 +356,20 @@
       </div>
     </section>
 
+    <!-- FAQ Section -->
+    <section class="section" id="faq">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-tag" data-i18n="faqTag">সাধারণ প্রশ্নোত্তর</span>
+          <h2 data-i18n="faqTitle">ব্যবহারকারীদের সাধারণ প্রশ্ন (FAQ)</h2>
+          <p data-i18n="faqSub">ইনস্টল, নিরাপত্তা, অফলাইন ব্যবহার ও AI নিয়ে গুরুত্বপূর্ণ উত্তরগুলো এক জায়গায়।</p>
+        </div>
+        <div class="faq-list" id="faqList"></div>
+      </div>
+    </section>
+
     <!-- Developer & Contact Section -->
-    <section class="section" id="developer">
+    <section class="section section-alt" id="developer">
       <div class="container">
         <div class="dev-card">
           <div class="dev-profile">
@@ -372,7 +411,7 @@
       <div class="footer-links">
         <button type="button" class="link-btn" id="openPrivacyBtn" data-i18n="footerPrivacy">Privacy Policy</button>
         <button type="button" class="link-btn" id="openTermsBtn" data-i18n="footerTerms">Terms of Use</button>
-        <a href="https://focusmaster.vercel.app">focusmaster.vercel.app</a>
+        <a href="https://focusmaster-app.vercel.app">focusmaster-app.vercel.app</a>
       </div>
     </div>
   </footer>
@@ -381,8 +420,13 @@
   <div class="modal-backdrop" id="lightboxModal" hidden>
     <div class="lightbox-content">
       <button type="button" class="modal-close" id="closeLightboxBtn" aria-label="Close">✕</button>
-      <div id="lightboxBody"></div>
+      <div class="lb-stage">
+        <button type="button" class="lb-nav-btn lb-prev" id="lbPrevBtn" aria-label="Previous screenshot">‹</button>
+        <div id="lightboxBody" class="lb-img-wrap"></div>
+        <button type="button" class="lb-nav-btn lb-next" id="lbNextBtn" aria-label="Next screenshot">›</button>
+      </div>
       <div class="lightbox-caption">
+        <span class="lb-counter" id="lightboxCounter">1 / 15</span>
         <h4 id="lightboxTitle"></h4>
         <p id="lightboxDesc"></p>
       </div>
@@ -397,6 +441,9 @@
       <div id="legalBody" class="legal-body"></div>
     </div>
   </div>
+
+  <!-- Back to Top Button -->
+  <button type="button" class="back-to-top" id="backToTopBtn" aria-label="Back to top" hidden>↑</button>
 
   <!-- Toast -->
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>

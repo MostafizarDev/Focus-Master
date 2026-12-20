@@ -1,4 +1,4 @@
-# Focus Master — Official Landing Page (`focusmaster.vercel.app`)
+# Focus Master — Official Landing Page (`focusmaster-app.vercel.app`)
 
 Standalone, zero-dependency 1-page website synced with the **Focus Master** Android app (`v2.3.0`).
 
@@ -20,9 +20,9 @@ Open `website/script.js` and paste your direct APK download URL (recommended: Gi
 apkDownloadUrl: "https://github.com/YOUR_USER/YOUR_REPO/releases/latest/download/FocusMaster-v2.3.0.apk",
 ```
 
-## 3. Deploy Free on Vercel (`focusmaster.vercel.app`)
+## 3. Deploy Free on Vercel (`focusmaster-app.vercel.app`)
 1. Push your repo to **GitHub**.
 2. Go to [vercel.com](https://vercel.com) → **Add New → Project** → select your GitHub repo.
 3. Set **Root Directory** to `website`.
 4. Leave **Framework Preset** as `Other` (no build command needed).
-5. Click **Deploy**, and set project name / domain to **`focusmaster`** → live at **`https://focusmaster.vercel.app`**!
+5. Click **Deploy**, and set project name / domain to **`focusmaster`** → live at **`https://focusmaster-app.vercel.app`**!

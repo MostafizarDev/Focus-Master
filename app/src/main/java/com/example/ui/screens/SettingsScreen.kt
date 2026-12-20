@@ -1519,9 +1519,9 @@ fun SettingsScreen(
             UiLanguage.ENGLISH -> "Share Focus Master"
         }
         val dlgDesc = when (settings.uiLanguage) {
-            UiLanguage.BANGLA -> "অফিসিয়াল ওয়েবসাইট ও ডাউনলোড লিংক (focusmaster.vercel.app) অথবা সরাসরি APK ফাইল শেয়ার করতে পারবেন।"
-            UiLanguage.BANGLISH -> "Official website o download link (focusmaster.vercel.app) ba direct APK file share korte parben."
-            UiLanguage.ENGLISH -> "Share the official website & download link (focusmaster.vercel.app) or send the installed APK file directly."
+            UiLanguage.BANGLA -> "অফিসিয়াল ওয়েবসাইট ও ডাউনলোড লিংক (focusmaster-app.vercel.app) অথবা সরাসরি APK ফাইল শেয়ার করতে পারবেন।"
+            UiLanguage.BANGLISH -> "Official website o download link (focusmaster-app.vercel.app) ba direct APK file share korte parben."
+            UiLanguage.ENGLISH -> "Share the official website & download link (focusmaster-app.vercel.app) or send the installed APK file directly."
         }
         val apkBtnLabel = when (settings.uiLanguage) {
             UiLanguage.BANGLA -> "APK ফাইল শেয়ার করুন"
