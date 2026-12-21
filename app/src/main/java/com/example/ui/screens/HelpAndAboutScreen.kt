@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
@@ -51,7 +52,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
+import com.example.ui.components.AppUpdateDialog
+import com.example.update.AppUpdateChecker
+import com.example.update.AppUpdateInfo
+import com.example.update.UpdateCheckResult
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -268,8 +275,11 @@ fun AboutAndDeveloperSection(
     val context = LocalContext.current
     val palette = LocalFocusPalette.current
     val strings = LocalAppStrings.current
+    val scope = rememberCoroutineScope()
     var showPrivacyDialog by remember { mutableStateOf(false) }
     var showTermsDialog by remember { mutableStateOf(false) }
+    var isCheckingUpdate by remember { mutableStateOf(false) }
+    var foundUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
 
     val contactHeading = when (uiLanguage) {
         UiLanguage.BANGLA -> "ডেভেলপার ও যোগাযোগ"
@@ -400,19 +410,79 @@ fun AboutAndDeveloperSection(
             AboutInfoRow("Website", "focusmaster-app.vercel.app")
             AboutInfoRow(strings.helpAboutPhilosophyLabel, strings.helpAboutPhilosophyValue)
             AboutInfoRow(strings.helpAboutPrivacyLabel, strings.helpAboutPrivacyValue)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CommandTonalButton(
+                    text = when (uiLanguage) {
+                        UiLanguage.BANGLA -> "ওয়েবসাইট"
+                        UiLanguage.BANGLISH -> "Website"
+                        UiLanguage.ENGLISH -> "Website"
+                    },
+                    icon = Icons.Default.Language,
+                    accent = palette.tealPrimary,
+                    onClick = { openExternalUrl(FOCUS_MASTER_WEBSITE_URL) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("about_official_website_btn")
+                )
+                CommandTonalButton(
+                    text = when (uiLanguage) {
+                        UiLanguage.BANGLA -> "ওয়েব ড্যাশবোর্ড"
+                        UiLanguage.BANGLISH -> "Web Dashboard"
+                        UiLanguage.ENGLISH -> "Web Dashboard"
+                    },
+                    icon = Icons.Default.Dashboard,
+                    accent = palette.blueSecondary,
+                    onClick = { openExternalUrl(AppUpdateChecker.WEB_DASHBOARD_URL) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("about_web_dashboard_btn")
+                )
+            }
             CommandTonalButton(
                 text = when (uiLanguage) {
-                    UiLanguage.BANGLA -> "অফিসিয়াল ওয়েবসাইট ভিজিট করুন"
-                    UiLanguage.BANGLISH -> "Official Website Visit Korun"
-                    UiLanguage.ENGLISH -> "Visit Official Website"
+                    UiLanguage.BANGLA -> if (isCheckingUpdate) "আপডেট চেক হচ্ছে..." else "আপডেট চেক করুন"
+                    UiLanguage.BANGLISH -> if (isCheckingUpdate) "Checking..." else "Check for Updates"
+                    UiLanguage.ENGLISH -> if (isCheckingUpdate) "Checking..." else "Check for Updates"
                 },
-                icon = Icons.Default.Language,
-                accent = palette.tealPrimary,
-                onClick = { openExternalUrl(FOCUS_MASTER_WEBSITE_URL) },
+                icon = Icons.Default.SystemUpdate,
+                accent = palette.emeraldSuccess,
+                enabled = !isCheckingUpdate,
+                onClick = {
+                    if (isCheckingUpdate) return@CommandTonalButton
+                    isCheckingUpdate = true
+                    scope.launch {
+                        val result = AppUpdateChecker.checkForUpdate(context, ignoreDismissed = true)
+                        isCheckingUpdate = false
+                        when (result) {
+                            is UpdateCheckResult.Available -> foundUpdate = result.info
+                            is UpdateCheckResult.UpToDate -> {
+                                val msg = when (uiLanguage) {
+                                    UiLanguage.BANGLA -> "আপনি সর্বশেষ ভার্সন (v${result.currentVersion}) ব্যবহার করছেন।"
+                                    UiLanguage.BANGLISH -> "Apni latest version (v${result.currentVersion}) use korchen."
+                                    UiLanguage.ENGLISH -> "You're on the latest version (v${result.currentVersion})."
+                                }
+                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                            }
+                            is UpdateCheckResult.Error -> {
+                                val msg = when (uiLanguage) {
+                                    UiLanguage.BANGLA -> "আপডেট চেক করা যায়নি। ইন্টারনেট সংযোগ দেখুন।"
+                                    UiLanguage.BANGLISH -> "Update check kora jayni. Internet connection check korun."
+                                    UiLanguage.ENGLISH -> "Couldn't check for updates. Please check your internet."
+                                }
+                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 4.dp)
-                    .testTag("about_official_website_btn")
+                    .testTag("about_check_update_btn")
             )
             Row(
                 modifier = Modifier
@@ -466,6 +536,19 @@ fun AboutAndDeveloperSection(
                 notes = strings.helpHistoryCurrentNotes
             )
         }
+    }
+
+    val updateInfo = foundUpdate
+    if (updateInfo != null) {
+        AppUpdateDialog(
+            info = updateInfo,
+            uiLanguage = uiLanguage,
+            onUpdateNow = {
+                AppUpdateChecker.openDownload(context, updateInfo)
+                if (!updateInfo.forceUpdate) foundUpdate = null
+            },
+            onLater = { foundUpdate = null }
+        )
     }
 
     if (showPrivacyDialog) {

@@ -249,8 +249,55 @@ code {
   color: var(--text-sec);
 }
 
-.nav-links a:hover {
+.nav-links a {
+  position: relative;
+  padding: 6px 2px;
+  transition: color 0.18s ease;
+}
+
+.nav-links a::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--teal-bright);
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 0.2s ease;
+}
+
+.nav-links a:hover,
+.nav-links a.active {
   color: var(--teal-bright);
+}
+
+.nav-links a.active {
+  font-weight: 700;
+}
+
+.nav-links a.active::after {
+  transform: scaleX(1);
+}
+
+.nav-links a.nav-dashboard-pill {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--teal-container);
+  color: var(--teal-bright);
+  border: 1px solid color-mix(in srgb, var(--teal) 45%, transparent);
+  font-weight: 700;
+}
+
+.nav-links a.nav-dashboard-pill::after {
+  display: none;
+}
+
+.nav-links a.nav-dashboard-pill:hover {
+  background: var(--teal);
+  color: var(--on-accent);
 }
 
 .header-actions {
@@ -323,9 +370,11 @@ code {
   font-weight: 500;
 }
 
-.mobile-nav a:hover {
-  background: var(--card);
-  color: var(--text);
+.mobile-nav a:hover,
+.mobile-nav a.active {
+  background: var(--teal-container);
+  color: var(--teal-bright);
+  font-weight: 700;
 }
 
 /* Buttons */

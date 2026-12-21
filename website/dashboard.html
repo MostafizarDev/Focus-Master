@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="bn" data-theme="MIDNIGHT_COMMANDER">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Focus Master — Live Web Dashboard</title>
+  <meta name="description" content="Sign in with Google to view and manage your synced Focus Master tasks, routines, focus score, and blocked apps live from the web." />
+  <meta name="theme-color" content="#0D1B2A" />
+  <link rel="icon" type="image/jpeg" href="assets/logo.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="dashboard.css" />
+</head>
+<body>
+  <div class="ambient-glow glow-1" aria-hidden="true"></div>
+  <div class="ambient-glow glow-2" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="index.html" class="brand" aria-label="Back to Focus Master Landing Page">
+        <img src="assets/logo.jpg" alt="Focus Master Logo" class="brand-logo" />
+        <div class="brand-text">
+          <span class="brand-name">Focus Master</span>
+          <span class="brand-ver" data-dash-i18n="liveBadge">LIVE</span>
+        </div>
+      </a>
+
+      <div class="header-actions">
+        <a href="index.html" class="btn btn-sm btn-secondary" data-dash-i18n="backHome">← হোম</a>
+        <button class="lang-toggle" id="dashLangToggle" type="button" aria-label="Toggle Language">
+          <span class="lang-pill" data-lang="bn">বাংলা</span>
+          <span class="lang-pill" data-lang="en">EN</span>
+        </button>
+        <button type="button" class="btn btn-sm btn-secondary" id="dashSignOutBtn" hidden data-dash-i18n="signOut">সাইন আউট</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container dash-main">
+    <!-- Loading State -->
+    <section id="dashLoading" class="dash-center-card">
+      <div class="dash-spinner"></div>
+      <p data-dash-i18n="loading">ক্লাউড সংযোগ পরীক্ষা করা হচ্ছে...</p>
+    </section>
+
+    <!-- Sign-In Gate -->
+    <section id="dashAuthCard" class="dash-center-card" hidden>
+      <img src="assets/logo.jpg" alt="Focus Master" class="dash-auth-logo" />
+      <span class="section-tag" data-dash-i18n="authTag">Firebase Cloud Sync</span>
+      <h1 data-dash-i18n="authTitle">আপনার Focus Master লাইভ ড্যাশবোর্ড</h1>
+      <p class="dash-auth-desc" data-dash-i18n="authDesc">
+        মোবাইল অ্যাপে যে Google অ্যাকাউন্ট দিয়ে Cloud Backup চালু করেছেন, সেই অ্যাকাউন্ট দিয়ে সাইন ইন করুন। সাথে সাথে আপনার টাস্ক, রুটিন, ফোকাস স্কোর ও ব্লকড অ্যাপস এখানে লাইভ দেখতে ও বদলাতে পারবেন।
+      </p>
+
+      <button type="button" class="btn btn-primary btn-lg" id="dashGoogleSignInBtn">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81z"/></svg>
+        <span data-dash-i18n="signInBtn">Google দিয়ে সাইন ইন করুন</span>
+      </button>
+
+      <div id="dashAuthError" class="dash-error-box" hidden></div>
+
+      <p class="dash-auth-note" data-dash-i18n="authPrivacy">
+        নিরাপত্তা: শুধুমাত্র আপনার নিজস্ব ভেরিফায়েড Google অ্যাকাউন্টের ডেটাই আপনার ব্রাউজারে দেখাবে—অন্য কেউ দেখতে পাবে না।
+      </p>
+    </section>
+
+    <!-- Authenticated Dashboard -->
+    <section id="dashContent" hidden>
+      <!-- Profile & Status Bar -->
+      <div class="dash-profile-bar">
+        <div class="dash-user-info">
+          <img id="dashUserPhoto" class="dash-user-avatar" alt="" hidden />
+          <div id="dashUserInitial" class="dash-user-avatar dash-avatar-fallback">F</div>
+          <div>
+            <h2 id="dashUserName">Focus User</h2>
+            <p id="dashUserEmail"></p>
+          </div>
+        </div>
+        <div class="dash-pills-row">
+          <span class="dash-pill" id="dashModePill">NORMAL</span>
+          <span class="dash-pill pill-teal" id="dashSyncStatus">● Live</span>
+        </div>
+      </div>
+
+      <!-- KPI Summary Cards -->
+      <div class="dash-kpi-grid">
+        <article class="dash-kpi-card">
+          <span class="kpi-label" data-dash-i18n="kpiScore">সর্বশেষ ফোকাস স্কোর</span>
+          <strong id="kpiScore">—</strong>
+          <small id="kpiScoreDate" data-dash-i18n="kpiNoLog">এখনো লগ নেই</small>
+        </article>
+        <article class="dash-kpi-card">
+          <span class="kpi-label" data-dash-i18n="kpiTasks">বাকি টাস্ক</span>
+          <strong id="kpiTasksLeft">0</strong>
+          <small id="kpiTasksDone">0 Done</small>
+        </article>
+        <article class="dash-kpi-card">
+          <span class="kpi-label" data-dash-i18n="kpiFocusGoal">দৈনিক ফোকাস গোল</span>
+          <strong id="kpiFocusGoal">180m</strong>
+          <small id="kpiSocialLimit">Social: —</small>
+        </article>
+        <article class="dash-kpi-card">
+          <span class="kpi-label" data-dash-i18n="kpiBlocked">ব্লকড অ্যাপস</span>
+          <strong id="kpiBlockedCount">0</strong>
+          <small id="kpiBlockHits">0x blocked</small>
+        </article>
+      </div>
+
+      <!-- Empty Sync Hint (shown only if no synced docs found yet) -->
+      <div id="dashEmptySyncHint" class="dash-hint-banner" hidden>
+        <span data-dash-i18n="emptySyncHint">
+          আপনার অ্যাকাউন্টে এখনো ক্লাউড ব্যাকআপ ডেটা পাওয়া যায়নি। মোবাইল অ্যাপে <strong>Settings → Cloud Sync &amp; Backup → Backup Now</strong> চাপলেই সব টাস্ক, রুটিন ও রিপোর্ট এখানে সাথে সাথে চলে আসবে!
+        </span>
+      </div>
+
+      <!-- Dashboard Main Tabs -->
+      <div class="filter-tabs dash-tabs" role="tablist">
+        <button type="button" class="filter-tab active" data-tab="tasks" data-dash-i18n="tabTasks">টাস্ক</button>
+        <button type="button" class="filter-tab" data-tab="routine" data-dash-i18n="tabRoutine">রুটিন</button>
+        <button type="button" class="filter-tab" data-tab="reports" data-dash-i18n="tabReports">রিপোর্ট ও সেশন</button>
+        <button type="button" class="filter-tab" data-tab="blocker" data-dash-i18n="tabBlocker">ব্লকড অ্যাপস</button>
+      </div>
+
+      <!-- Tasks Panel -->
+      <div class="dash-panel" id="panel-tasks">
+        <div class="dash-card">
+          <h3 data-dash-i18n="addTaskTitle">নতুন টাস্ক যোগ করুন</h3>
+          <form id="dashAddTaskForm" class="dash-task-form">
+            <input type="text" id="newTaskTitle" maxlength="160" required placeholder="টাস্কের নাম লিখুন..." data-dash-placeholder="taskPlaceholder" />
+            <div class="dash-form-row">
+              <select id="newTaskCategory" aria-label="Category">
+                <option value="OFFICE_WORK">Office Work</option>
+                <option value="FREELANCING">Freelancing</option>
+                <option value="ENGLISH_LEARNING">English Learning</option>
+                <option value="WEBSITE_DEVELOPMENT">Website Development</option>
+                <option value="SKILL_DEVELOPMENT">Skill Development</option>
+                <option value="PERSONAL_DEVELOPMENT">Personal Development</option>
+                <option value="FAMILY">Family</option>
+                <option value="HEALTH">Health</option>
+                <option value="OTHER">Other</option>
+              </select>
+              <select id="newTaskPriority" aria-label="Priority">
+                <option value="MEDIUM">Medium</option>
+                <option value="HIGH">High</option>
+                <option value="CRITICAL">Critical</option>
+                <option value="LOW">Low</option>
+              </select>
+              <input type="number" id="newTaskMinutes" min="1" max="600" value="30" aria-label="Minutes" />
+              <label class="dash-check-label">
+                <input type="checkbox" id="newTaskMandatory" />
+                <span data-dash-i18n="mandatoryLabel">Required</span>
+              </label>
+              <button type="submit" class="btn btn-primary btn-sm" id="addTaskSubmitBtn" data-dash-i18n="addBtn">+ যোগ করুন</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="dash-subfilter-row">
+          <button type="button" class="dash-chip active" data-tfilter="all" data-dash-i18n="filterAll">সব</button>
+          <button type="button" class="dash-chip" data-tfilter="left" data-dash-i18n="filterLeft">বাকি</button>
+          <button type="button" class="dash-chip" data-tfilter="done" data-dash-i18n="filterDone">সম্পন্ন</button>
+        </div>
+
+        <div id="dashTaskList" class="dash-list"></div>
+      </div>
+
+      <!-- Routine Panel -->
+      <div class="dash-panel" id="panel-routine" hidden>
+        <div id="dashRoutineList" class="dash-list"></div>
+      </div>
+
+      <!-- Reports & Sessions Panel -->
+      <div class="dash-panel" id="panel-reports" hidden>
+        <div class="dash-two-col">
+          <div>
+            <h3 class="dash-sec-title" data-dash-i18n="dailyLogsHeading">ডেইলি লগ ও ফোকাস স্কোর</h3>
+            <div id="dashLogsList" class="dash-list"></div>
+          </div>
+          <div>
+            <h3 class="dash-sec-title" data-dash-i18n="sessionsHeading">সাম্প্রতিক ফোকাস সেশন</h3>
+            <div id="dashSessionsList" class="dash-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Blocked Apps Panel -->
+      <div class="dash-panel" id="panel-blocker" hidden>
+        <div id="dashBlockedList" class="dash-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="dashToast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="dashboard.js"></script>
+</body>
+</html>

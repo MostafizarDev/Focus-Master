@@ -82,8 +82,12 @@ import com.example.blocker.AppMonitorService
 import com.example.coach.ExternalAssistantLauncher
 import com.example.model.AppThemeStyle
 import com.example.ui.components.AppLockOverlay
+import com.example.ui.components.AppUpdateDialog
 import com.example.ui.components.AppWalkthroughTourDialog
 import com.example.ui.components.canAuthenticateWithDevice
+import com.example.update.AppUpdateChecker
+import com.example.update.AppUpdateInfo
+import com.example.update.UpdateCheckResult
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.LocalAppStrings
 import com.example.ui.screens.AiHeadmasterScreen
@@ -241,6 +245,8 @@ private fun FocusCommanderAppRoot(
     var lastBackgroundMillis by rememberSaveable { mutableLongStateOf(0L) }
     var initialLockChecked by rememberSaveable { mutableStateOf(false) }
     var silentSignInAttempted by rememberSaveable { mutableStateOf(false) }
+    var updateCheckDone by rememberSaveable { mutableStateOf(false) }
+    var availableUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
     val currentAppLockEnabled by rememberUpdatedState(state.settings.appLockEnabled)
 
     val navigateToTarget: (AppScreenTarget) -> Unit = { target ->
@@ -339,6 +345,13 @@ private fun FocusCommanderAppRoot(
             if (!silentSignInAttempted && syncUserProfile == null) {
                 silentSignInAttempted = true
                 viewModel.attemptSilentSignIn(context)
+            }
+            if (!updateCheckDone) {
+                updateCheckDone = true
+                when (val result = AppUpdateChecker.checkForUpdate(context, ignoreDismissed = false)) {
+                    is UpdateCheckResult.Available -> availableUpdate = result.info
+                    else -> Unit
+                }
             }
             viewModel.checkMorningBriefingIfDue()
         }
@@ -759,6 +772,24 @@ private fun FocusCommanderAppRoot(
             AppWalkthroughTourDialog(
                 uiLanguage = state.settings.uiLanguage,
                 onDismiss = { viewModel.updateSettings { it.copy(hasSeenAppTour = true) } }
+            )
+        }
+        val updateInfo = availableUpdate
+        if (updateInfo != null &&
+            state.settings.hasSeenAppTour &&
+            !(isAppLocked && state.settings.appLockEnabled)
+        ) {
+            AppUpdateDialog(
+                info = updateInfo,
+                uiLanguage = state.settings.uiLanguage,
+                onUpdateNow = {
+                    AppUpdateChecker.openDownload(context, updateInfo)
+                    if (!updateInfo.forceUpdate) availableUpdate = null
+                },
+                onLater = {
+                    AppUpdateChecker.dismissVersion(context, updateInfo.versionName)
+                    availableUpdate = null
+                }
             )
         }
     }

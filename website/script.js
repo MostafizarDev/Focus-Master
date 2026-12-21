@@ -40,6 +40,7 @@ const I18N = {
     navFaq: "FAQ",
     navDownload: "ডাউনলোড",
     navDev: "ডেভেলপার",
+    navDashboard: "লাইভ ড্যাশবোর্ড",
     demoTag: "🎬 লাইভ অ্যানিমেটেড ডেমো",
     demoTitle: "অ্যাপটি কীভাবে কাজ করে — এক নজরে দেখুন",
     demoSub: "ভিডিওর মতোই স্বয়ংক্রিয়ভাবে চলবে। নিচের যে কোনো ফিচারে ক্লিক করে সরাসরি অ্যানিমেশন দেখতে পারবেন।",
@@ -151,6 +152,7 @@ const I18N = {
     navFaq: "FAQ",
     navDownload: "Download",
     navDev: "Developer",
+    navDashboard: "Dashboard",
     demoTag: "🎬 Interactive Animated Demo",
     demoTitle: "See How Focus Master Works — Live",
     demoSub: "Auto-plays like a short product video. Tap any feature on the right to jump right to its animation.",
@@ -946,12 +948,82 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
+  // Active navigation highlight (click + scroll-spy)
+  const navAnchors = Array.from(document.querySelectorAll('.nav-links a[href^="#"], .mobile-nav a[href^="#"]'));
+  const navSectionIds = Array.from(
+    new Set(
+      navAnchors
+        .map(a => a.getAttribute("href").slice(1))
+        .filter(id => id && document.getElementById(id))
+    )
+  );
+  let activeNavId = "";
+  let navClickLockUntil = 0;
+
+  function setActiveNav(id) {
+    if (id === activeNavId) return;
+    activeNavId = id;
+    navAnchors.forEach(a => {
+      const isActive = Boolean(id) && a.getAttribute("href") === `#${id}`;
+      a.classList.toggle("active", isActive);
+      if (isActive) {
+        a.setAttribute("aria-current", "page");
+      } else {
+        a.removeAttribute("aria-current");
+      }
+    });
+  }
+
+  function updateActiveNavFromScroll() {
+    if (Date.now() < navClickLockUntil) return;
+    const headerHeight = document.querySelector(".site-header")?.offsetHeight || 68;
+    const scrollPos = window.scrollY + headerHeight + 90;
+
+    // Bottom-of-page safeguard so the last section (Developer) reliably activates
+    const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 40;
+    if (atBottom && navSectionIds.length) {
+      setActiveNav(navSectionIds[navSectionIds.length - 1]);
+      return;
+    }
+
+    let current = "";
+    let bestTop = -Infinity;
+    navSectionIds.forEach(id => {
+      const sec = document.getElementById(id);
+      if (!sec) return;
+      const top = sec.offsetTop;
+      if (top <= scrollPos && top > bestTop) {
+        bestTop = top;
+        current = id;
+      }
+    });
+    setActiveNav(current);
+  }
+
+  navAnchors.forEach(a => {
+    a.addEventListener("click", () => {
+      const id = a.getAttribute("href").slice(1);
+      if (!id || !document.getElementById(id)) return;
+      setActiveNav(id);
+      navClickLockUntil = Date.now() + 900;
+    });
+  });
+
+  window.addEventListener("scroll", updateActiveNavFromScroll, { passive: true });
+  window.addEventListener("hashchange", () => {
+    const id = location.hash.replace("#", "");
+    if (navSectionIds.includes(id)) setActiveNav(id);
+  });
+  updateActiveNavFromScroll();
+
   // Back to Top floating button
   const topBtn = document.getElementById("backToTopBtn");
   window.addEventListener("scroll", () => {
     topBtn.hidden = window.scrollY < 480;
   }, { passive: true });
   topBtn.addEventListener("click", () => {
+    setActiveNav("");
+    navClickLockUntil = Date.now() + 700;
     window.scrollTo({ top: 0, behavior: "smooth" });
   });
 
