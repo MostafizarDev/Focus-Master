@@ -33,6 +33,8 @@ object AppUpdateChecker {
     private const val VERSION_MANIFEST_URL = "https://focusmaster-app.vercel.app/version.json"
     private const val GITHUB_LATEST_RELEASE_API =
         "https://api.github.com/repos/MostafizarDev/Focus-Master/releases/latest"
+    const val PERMANENT_RELEASES_URL =
+        "https://github.com/MostafizarDev/Focus-Master/releases/latest"
     const val WEB_DASHBOARD_URL = "https://focusmaster-app.vercel.app/dashboard.html"
 
     private val client = OkHttpClient.Builder()
@@ -47,7 +49,9 @@ object AppUpdateChecker {
         val currentVersion = BuildConfig.VERSION_NAME
         val currentCode = BuildConfig.VERSION_CODE
 
-        val fetched = fetchFromWebsiteManifest() ?: fetchFromGitHubLatest()
+        val manifestInfo = fetchFromWebsiteManifest()
+        val githubInfo = fetchFromGitHubLatest()
+        val fetched = pickNewerRelease(manifestInfo, githubInfo)
             ?: return@withContext UpdateCheckResult.Error("Unable to reach update server.")
 
         val hasNewerVersion = isRemoteNewer(
@@ -81,14 +85,33 @@ object AppUpdateChecker {
     }
 
     fun openDownload(context: Context, info: AppUpdateInfo) {
-        val target = info.apkUrl.ifBlank { info.releasePageUrl }
+        val target = listOf(info.apkUrl, info.releasePageUrl, PERMANENT_RELEASES_URL)
+            .firstOrNull { it.startsWith("https://") }
+            ?: PERMANENT_RELEASES_URL
         val safeUri = runCatching { Uri.parse(target) }.getOrNull() ?: return
-        if (safeUri.scheme != "https") return
         runCatching {
             val intent = Intent(Intent.ACTION_VIEW, safeUri).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(intent)
+        }
+    }
+
+    private fun pickNewerRelease(a: AppUpdateInfo?, b: AppUpdateInfo?): AppUpdateInfo? {
+        if (a == null) return b
+        if (b == null) return a
+        val codeA = a.versionCode
+        val codeB = b.versionCode
+        if (codeA != null && codeB != null && codeA != codeB) {
+            return if (codeA > codeB) a else b
+        }
+        val cmp = compareSemVer(b.versionName, a.versionName)
+        return when {
+            cmp > 0 -> b
+            cmp < 0 -> a
+            // Same version: prefer manifest when it has explicit versionCode/releaseNotes, else GitHub APK URL
+            a.apkUrl.isNotBlank() -> a
+            else -> b
         }
     }
 
@@ -101,19 +124,17 @@ object AppUpdateChecker {
             if (!resp.isSuccessful) return@runCatching null
             val body = resp.body?.string().orEmpty()
             val json = JSONObject(body)
-            val versionName = json.optString("versionName").trim().removePrefix("v")
+            val versionName = json.optString("versionName").trim().removePrefix("v").removePrefix("V")
             if (versionName.isBlank()) return@runCatching null
             val versionCode = if (json.has("versionCode") && !json.isNull("versionCode")) {
                 json.optInt("versionCode")
             } else null
             val apkUrl = json.optString("apkUrl").trim()
-            val releaseUrl = json.optString(
-                "releaseUrl",
-                "https://github.com/MostafizarDev/Focus-Master/releases/latest"
-            ).trim()
+            val releaseUrl = json.optString("releaseUrl", PERMANENT_RELEASES_URL)
+                .trim()
+                .ifBlank { PERMANENT_RELEASES_URL }
             val notes = json.optString("releaseNotes").trim()
             val force = json.optBoolean("forceUpdate", false)
-            if (apkUrl.isBlank() && releaseUrl.isBlank()) return@runCatching null
             if (apkUrl.isNotBlank() && !apkUrl.startsWith("https://")) return@runCatching null
             AppUpdateInfo(
                 versionName = versionName,

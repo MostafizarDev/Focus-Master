@@ -1,10 +1,13 @@
 /* Focus Master Official Website Config
    Edit apkDownloadUrl once you upload your APK to GitHub Releases or Google Drive! */
 const CONFIG = {
-  version: "2.3.0",
-  build: 5,
+  version: "2.3.1",
+  build: 6,
+  apkFileName: "FocusMaster-v2.3.1.apk",
+  apkSizeLabel: "31.0 MB",
+  githubRepo: "MostafizarDev/Focus-Master",
   websiteUrl: "https://focusmaster-app.vercel.app",
-  apkDownloadUrl: "https://github.com/MostafizarDev/Focus-Master/releases/download/v2.3.0/FocusMaster-v2.3.0.apk",
+  apkDownloadUrl: "https://github.com/MostafizarDev/Focus-Master/releases/download/V2.3.1/FocusMaster-v2.3.1.apk",
   developer: {
     name: "Mostafizar Rahman",
     telegram: "https://t.me/mostafizarfiz",
@@ -82,7 +85,7 @@ const I18N = {
     filterBlocker: "ব্লকার ও রিওয়ার্ড",
     filterAi: "AI Coach ও Assistant",
     filterMore: "রিপোর্ট ও সেটিংস",
-    changelogTitle: "✨ v2.3.0-এ নতুন যা যুক্ত হয়েছে",
+    changelogTitle: `✨ v${CONFIG.version}-এ নতুন যা যুক্ত হয়েছে`,
     changelogItems: [
       "নাম ধরে শুভেচ্ছা ও ভয়েস অ্যালার্ম (Google নাম বা নিজের পছন্দমতো ডাকনাম)",
       "১৫টি রিয়েল স্ক্রিনশট ও নতুন Interactive Help / About ও ডেভেলপার সেকশন",
@@ -120,7 +123,7 @@ const I18N = {
     dlBtnPrimary: "সরাসরি APK ডাউনলোড করুন",
     dlBtnCopy: "ওয়েবসাইট লিংক কপি করুন",
     dlHelpTitle: "APK ইনস্টল করতে সমস্যা হলে ক্লিক করুন",
-    dlHelpBody: "১. ডাউনলোড করা <code>FocusMaster-v2.3.0.apk</code> ফাইলে ট্যাপ করুন। ২. ব্রাউজার বা ফাইল ম্যানেজার অনুমতি চাইলে <strong>\"Allow from this source\"</strong> অন করুন। ৩. <strong>Install</strong> চাপুন। ৪. Play Protect সতর্কবার্তা দিলে <strong>\"More details → Install anyway\"</strong> দিন (এটি এখনো Play Store-এ পাবলিশ করা হয়নি বলেই এই বার্তা দেখায়)।",
+    dlHelpBody: `১. ডাউনলোড করা <code>${CONFIG.apkFileName}</code> ফাইলে ট্যাপ করুন। ২. ব্রাউজার বা ফাইল ম্যানেজার অনুমতি চাইলে <strong>"Allow from this source"</strong> অন করুন। ৩. <strong>Install</strong> চাপুন। ৪. Play Protect সতর্কবার্তা দিলে <strong>"More details → Install anyway"</strong> দিন (এটি এখনো Play Store-এ পাবলিশ করা হয়নি বলেই এই বার্তা দেখায়)।`,
     devTag: "ডেভেলপার ও যোগাযোগ",
     devBio: "Focus Master-এর নির্মাতা ও ডিজাইনার। কোনো প্রশ্ন, মতামত বা নতুন ফিচার রিকোয়েস্ট থাকলে নিচের যে কোনো মাধ্যমে সরাসরি যোগাযোগ করুন।",
     footerPrivacy: "Privacy Policy",
@@ -194,7 +197,7 @@ const I18N = {
     filterBlocker: "Blocker & Rewards",
     filterAi: "AI Coach & Assistant",
     filterMore: "Reports & Settings",
-    changelogTitle: "✨ What's New in v2.3.0",
+    changelogTitle: `✨ What's New in v${CONFIG.version}`,
     changelogItems: [
       "Personalized greeting & voice alarms (Google first name or custom nickname)",
       "Upgraded Help Guide, About & Developer contact hub",
@@ -232,7 +235,7 @@ const I18N = {
     dlBtnPrimary: "Download APK Directly",
     dlBtnCopy: "Copy Website Link",
     dlHelpTitle: "Need help installing the APK?",
-    dlHelpBody: "1. Tap the downloaded <code>FocusMaster-v2.3.0.apk</code> file. 2. Enable <strong>\"Allow from this source\"</strong> if prompted. 3. Tap <strong>Install</strong>. 4. If Play Protect warns, tap <strong>\"More details → Install anyway\"</strong> (shown only because this app is distributed outside Play Store).",
+    dlHelpBody: `1. Tap the downloaded <code>${CONFIG.apkFileName}</code> file. 2. Enable <strong>"Allow from this source"</strong> if prompted. 3. Tap <strong>Install</strong>. 4. If Play Protect warns, tap <strong>"More details → Install anyway"</strong> (shown only because this app is distributed outside Play Store).`,
     devTag: "Developer & Contact",
     devBio: "Creator and designer of Focus Master. Reach out directly on Telegram, WhatsApp, or Linktree for feedback, support, or feature ideas.",
     footerPrivacy: "Privacy Policy",
@@ -876,21 +879,102 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
-  // Wire all APK download buttons
-  ["headerDownloadBtn", "heroDownloadBtn", "directDownloadBtn"].forEach(id => {
-    const btn = document.getElementById(id);
-    if (!btn) return;
-    if (CONFIG.apkDownloadUrl) {
-      btn.href = CONFIG.apkDownloadUrl;
+  // Wire all APK download buttons & auto-sync live latest release from GitHub
+  function applyReleaseToUi(info) {
+    const cleanVer = String(info.version || CONFIG.version).replace(/^[vV]+/, "").trim() || CONFIG.version;
+    const safeUrl = String(info.apkDownloadUrl || "").startsWith(`https://github.com/${CONFIG.githubRepo}/releases/`)
+      ? info.apkDownloadUrl
+      : CONFIG.apkDownloadUrl;
+    const safeFile = String(info.apkFileName || CONFIG.apkFileName).replace(/[^a-zA-Z0-9._-]/g, "") || CONFIG.apkFileName;
+    const sizeLabel = info.apkSizeLabel || CONFIG.apkSizeLabel;
+
+    CONFIG.version = cleanVer;
+    CONFIG.apkDownloadUrl = safeUrl;
+    CONFIG.apkFileName = safeFile;
+    CONFIG.apkSizeLabel = sizeLabel;
+
+    I18N.bn.heroBtnDownload = `APK ডাউনলোড করুন (v${cleanVer})`;
+    I18N.en.heroBtnDownload = `Download APK (v${cleanVer})`;
+    I18N.bn.dlTitle = `Focus Master v${cleanVer} ডাউনলোড করুন`;
+    I18N.en.dlTitle = `Download Focus Master v${cleanVer}`;
+    I18N.bn.changelogTitle = `✨ v${cleanVer}-এ নতুন যা যুক্ত হয়েছে`;
+    I18N.en.changelogTitle = `✨ What's New in v${cleanVer}`;
+    I18N.bn.dlHelpBody = `১. ডাউনলোড করা <code>${safeFile}</code> ফাইলে ট্যাপ করুন। ২. ব্রাউজার বা ফাইল ম্যানেজার অনুমতি চাইলে <strong>"Allow from this source"</strong> অন করুন। ৩. <strong>Install</strong> চাপুন। ৪. Play Protect সতর্কবার্তা দিলে <strong>"More details → Install anyway"</strong> দিন (এটি এখনো Play Store-এ পাবলিশ করা হয়নি বলেই এই বার্তা দেখায়)।`;
+    I18N.en.dlHelpBody = `1. Tap the downloaded <code>${safeFile}</code> file. 2. Enable <strong>"Allow from this source"</strong> if prompted. 3. Tap <strong>Install</strong>. 4. If Play Protect warns, tap <strong>"More details → Install anyway"</strong> (shown only because this app is distributed outside Play Store).`;
+
+    ["headerDownloadBtn", "heroDownloadBtn", "directDownloadBtn"].forEach(id => {
+      const btn = document.getElementById(id);
+      if (!btn) return;
+      btn.href = safeUrl;
       btn.setAttribute("rel", "noopener noreferrer");
-      btn.setAttribute("download", "FocusMaster-v2.3.0.apk");
-    } else {
-      btn.addEventListener("click", e => {
-        e.preventDefault();
-        showToast(I18N[currentLang].apkNotReadyToast);
-      });
+      btn.setAttribute("download", safeFile);
+    });
+
+    const brandVer = document.getElementById("brandVersionBadge");
+    if (brandVer) brandVer.textContent = `v${cleanVer}`;
+    const heroBadge = document.getElementById("heroLiveBadge");
+    if (heroBadge && heroBadge.textContent.includes("Live App")) {
+      heroBadge.textContent = `🟢 Live App • v${cleanVer}`;
     }
-  });
+    const verMeta = document.getElementById("dlVersionMeta");
+    if (verMeta) verMeta.textContent = `📦 v${cleanVer}`;
+    const sizeMeta = document.getElementById("dlSizeMeta");
+    if (sizeMeta && sizeLabel) sizeMeta.textContent = `💾 ${sizeLabel}`;
+
+    const heroLabel = document.querySelector('#heroDownloadBtn [data-i18n="heroBtnDownload"]');
+    if (heroLabel) heroLabel.textContent = I18N[currentLang].heroBtnDownload;
+    const dlTitleEl = document.querySelector('[data-i18n="dlTitle"]');
+    if (dlTitleEl) dlTitleEl.textContent = I18N[currentLang].dlTitle;
+    const chTitleEl = document.querySelector('[data-i18n="changelogTitle"]');
+    if (chTitleEl) chTitleEl.textContent = I18N[currentLang].changelogTitle;
+    const helpEl = document.querySelector('[data-i18n="dlHelpBody"]');
+    if (helpEl) helpEl.innerHTML = I18N[currentLang].dlHelpBody;
+  }
+
+  async function autoSyncLatestRelease() {
+    const cacheKey = "fm_latest_release_v1";
+    try {
+      const raw = sessionStorage.getItem(cacheKey);
+      if (raw) {
+        const cached = JSON.parse(raw);
+        if (cached && Date.now() - cached.savedAt < 5 * 60 * 1000 && cached.info) {
+          applyReleaseToUi(cached.info);
+          return;
+        }
+      }
+    } catch (_) {}
+
+    try {
+      const res = await fetch(`https://api.github.com/repos/${CONFIG.githubRepo}/releases/latest`, {
+        headers: { Accept: "application/vnd.github+json" }
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      const assets = Array.isArray(data.assets) ? data.assets : [];
+      const apkAsset = assets.find(a => String(a.name || "").toLowerCase().endsWith(".apk")) || assets[0];
+      const permanentLatest = `https://github.com/${CONFIG.githubRepo}/releases/latest`;
+      const downloadUrl = apkAsset?.browser_download_url || data.html_url || permanentLatest;
+      const mb = apkAsset?.size ? `${(apkAsset.size / (1024 * 1024)).toFixed(1)} MB` : CONFIG.apkSizeLabel;
+      const info = {
+        version: String(data.tag_name || CONFIG.version).replace(/^[vV]+/, "").trim(),
+        apkDownloadUrl: downloadUrl,
+        apkFileName: apkAsset?.name || CONFIG.apkFileName,
+        apkSizeLabel: mb
+      };
+      applyReleaseToUi(info);
+      if (!apkAsset?.browser_download_url) {
+        ["headerDownloadBtn", "heroDownloadBtn", "directDownloadBtn"].forEach(id => {
+          document.getElementById(id)?.removeAttribute("download");
+        });
+      }
+      try {
+        sessionStorage.setItem(cacheKey, JSON.stringify({ savedAt: Date.now(), info }));
+      } catch (_) {}
+    } catch (_) {}
+  }
+
+  applyReleaseToUi(CONFIG);
+  autoSyncLatestRelease();
 
   // Copy link
   document.getElementById("copySiteLinkBtn").addEventListener("click", async () => {

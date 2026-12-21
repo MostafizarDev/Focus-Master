@@ -76,7 +76,9 @@ import com.example.sync.DriveAuthResult
 import com.example.sync.DriveAutoBackupWorker
 import com.example.sync.DriveBackupFile
 import com.example.sync.GoogleDriveBackupManager
+import com.example.sync.LinkedPcCommandHandler
 import com.example.sync.SyncUserProfile
+import com.example.sync.WebPairManager
 import com.example.ui.i18n.stringsFor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -87,6 +89,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
@@ -375,8 +378,49 @@ class MainViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), MainUiState())
 
+    @OptIn(kotlinx.coroutines.FlowPreview::class)
+    private fun startLinkedPcSyncLoop() {
+        viewModelScope.launch {
+            syncUserProfile.collect { profile ->
+                if (profile != null) {
+                    WebPairManager.startBridge(appContext) { _, cmd ->
+                        viewModelScope.launch {
+                            LinkedPcCommandHandler.execute(this@MainViewModel, cmd)
+                        }
+                    }
+                    forcePushLinkedPcSnapshot()
+                } else {
+                    WebPairManager.stopBridge()
+                }
+            }
+        }
+        viewModelScope.launch {
+            uiState
+                .debounce(700L)
+                .collect { state ->
+                    if (WebPairManager.hasActiveDevices(appContext)) {
+                        val name = resolveActiveUserName(state.settings)
+                            .ifBlank { syncUserProfile.value?.displayName.orEmpty() }
+                            .ifBlank { "Focus User" }
+                        WebPairManager.pushStateToActiveDevices(appContext, state, name)
+                    }
+                }
+        }
+    }
+
+    fun forcePushLinkedPcSnapshot() {
+        viewModelScope.launch {
+            val state = uiState.value
+            val name = resolveActiveUserName(state.settings)
+                .ifBlank { syncUserProfile.value?.displayName.orEmpty() }
+                .ifBlank { "Focus User" }
+            WebPairManager.pushStateToActiveDevices(appContext, state, name, force = true)
+        }
+    }
+
     init {
         refreshSystemState()
+        startLinkedPcSyncLoop()
     }
 
     fun clearToast() {
@@ -614,13 +658,21 @@ class MainViewModel(
             attemptCompleteTask(task)
             return
         }
+        updateTaskStatusDirect(task, targetStatus)
+    }
+
+    fun updateTaskStatusDirect(task: TaskEntity, targetStatus: TaskStatus) {
         viewModelScope.launch {
-            db.taskDao().updateTask(
-                task.copy(
-                    status = targetStatus.name,
-                    updatedAtMillis = System.currentTimeMillis()
-                )
+            val now = System.currentTimeMillis()
+            val updated = task.copy(
+                status = targetStatus.name,
+                updatedAtMillis = now,
+                completedAtMillis = if (targetStatus == TaskStatus.COMPLETED) now else null
             )
+            db.taskDao().updateTask(updated)
+            if (targetStatus == TaskStatus.COMPLETED) {
+                endFocusIfLinkedToTask(task)
+            }
         }
     }
 
@@ -2229,6 +2281,7 @@ class MainViewModel(
 
     override fun onCleared() {
         stopSpeaking()
+        WebPairManager.stopBridge()
         super.onCleared()
     }
 
@@ -2444,6 +2497,7 @@ class MainViewModel(
         viewModelScope.launch {
             _isSyncing.value = true
             try {
+                WebPairManager.stopBridge()
                 cloudSync.signOut(context)
                 if (clearLocalData) {
                     db.clearAllUserData()

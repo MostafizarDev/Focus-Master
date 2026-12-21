@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Focus Master — Live Web Dashboard</title>
-  <meta name="description" content="Sign in with Google to view and manage your synced Focus Master tasks, routines, focus score, and blocked apps live from the web." />
+  <title>Focus Master — Web Control Center</title>
+  <meta name="description" content="Link your phone via QR code or sign in with Google for full WhatsApp-Web-style live control of Focus Master tasks, routines, focus timer, app blocker, reports, and settings." />
   <meta name="theme-color" content="#0D1B2A" />
   <link rel="icon" type="image/jpeg" href="assets/logo.jpg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -23,7 +23,7 @@
         <img src="assets/logo.jpg" alt="Focus Master Logo" class="brand-logo" />
         <div class="brand-text">
           <span class="brand-name">Focus Master</span>
-          <span class="brand-ver" data-dash-i18n="liveBadge">LIVE</span>
+          <span class="brand-ver" data-dash-i18n="liveBadge">WEB</span>
         </div>
       </a>
 
@@ -33,9 +33,8 @@
           <span class="lang-pill" data-lang="bn">বাংলা</span>
           <span class="lang-pill" data-lang="en">EN</span>
         </button>
-        <button type="button" class="btn btn-sm btn-secondary" id="dashRefreshPairBtn" hidden data-dash-i18n="refreshPair">↻ রিফ্রেশ</button>
-        <button type="button" class="btn btn-sm btn-secondary" id="dashDisconnectPairBtn" hidden data-dash-i18n="disconnectPair">ডিসকানেক্ট</button>
-        <button type="button" class="btn btn-sm btn-secondary" id="dashSignOutBtn" hidden data-dash-i18n="signOut">সাইন আউট</button>
+        <button type="button" class="btn btn-sm btn-secondary" id="dashSyncNowBtn" hidden data-dash-i18n="syncNow">↻ সিঙ্ক</button>
+        <button type="button" class="btn btn-sm btn-danger-outline" id="dashLogOutBtn" hidden data-dash-i18n="logOut">লগআউট</button>
       </div>
     </div>
   </header>
@@ -47,82 +46,60 @@
       <p data-dash-i18n="loading">ক্লাউড সংযোগ পরীক্ষা করা হচ্ছে...</p>
     </section>
 
-    <!-- Sign-In Gate -->
-    <section id="dashAuthCard" class="dash-center-card" hidden>
+    <!-- Link / Sign-In Gate -->
+    <section id="dashAuthCard" class="dash-center-card dash-login-simple" hidden>
       <img src="assets/logo.jpg" alt="Focus Master" class="dash-auth-logo" />
-      <span class="section-tag" data-dash-i18n="authTag">Firebase Cloud Sync</span>
-      <h1 data-dash-i18n="authTitle">আপনার Focus Master লাইভ ড্যাশবোর্ড</h1>
+      <h1 data-dash-i18n="authTitle">Focus Master Web</h1>
       <p class="dash-auth-desc" data-dash-i18n="authDesc">
-        মোবাইল অ্যাপে যে Google অ্যাকাউন্ট দিয়ে Cloud Backup চালু করেছেন, সেই অ্যাকাউন্ট দিয়ে সাইন ইন করুন। সাথে সাথে আপনার টাস্ক, রুটিন, ফোকাস স্কোর ও ব্লকড অ্যাপস এখানে লাইভ দেখতে ও বদলাতে পারবেন।
+        সব টাস্ক, রুটিন, টাইমার ও সেটিংস সরাসরি PC থেকে চালান।
       </p>
 
-      <button type="button" class="btn btn-primary btn-lg" id="dashGoogleSignInBtn">
+      <button type="button" class="btn btn-primary btn-lg dash-google-btn" id="dashGoogleSignInBtn">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81z"/></svg>
-        <span data-dash-i18n="signInBtn">Google দিয়ে সাইন ইন করুন</span>
+        <span data-dash-i18n="signInBtn">Gmail দিয়ে লগইন করুন</span>
       </button>
 
       <div id="dashAuthError" class="dash-error-box" hidden></div>
 
       <div class="dash-divider">
-        <span data-dash-i18n="orDivider">অথবা</span>
+        <span data-dash-i18n="orDivider">অথবা Secret Code দিন</span>
       </div>
 
-      <div class="dash-pair-box">
-        <h2 data-dash-i18n="pairTitle">QR বা Temporary Key দিয়ে PC কানেক্ট করুন</h2>
-        <p class="dash-pair-desc" data-dash-i18n="pairDesc">
-          মোবাইল অ্যাপে <strong>Settings → Cloud Sync → Connect PC</strong> থেকে পাওয়া ১০-অক্ষরের কোডটি লিখুন অথবা QR কোড স্ক্যান করুন (সুরক্ষিত AES-256 এনক্রিপ্টেড, ১০ মিনিট মেয়াদ)।
-        </p>
+      <form id="pairKeyForm" class="dash-pair-row">
+        <input
+          type="text"
+          id="pairKeyInput"
+          class="dash-pair-input"
+          maxlength="14"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="XXXX-XXXX-XX"
+          aria-label="Secret Code"
+        />
+        <button type="submit" class="btn btn-secondary btn-sm" id="pairConnectBtn" data-dash-i18n="pairConnectBtn">ঢুকুন</button>
+      </form>
 
-        <form id="pairKeyForm" class="dash-pair-row">
-          <input
-            type="text"
-            id="pairKeyInput"
-            class="dash-pair-input"
-            maxlength="14"
-            autocomplete="off"
-            spellcheck="false"
-            placeholder="XXXX-XXXX-XX"
-            aria-label="Temporary Pairing Key"
-          />
-          <button type="submit" class="btn btn-primary btn-sm" id="pairConnectBtn" data-dash-i18n="pairConnectBtn">কানেক্ট</button>
-        </form>
-
-        <button type="button" class="btn btn-secondary btn-sm dash-qr-btn" id="pairScanQrBtn">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3" y="3" width="7" height="7" rx="1"></rect>
-            <rect x="14" y="3" width="7" height="7" rx="1"></rect>
-            <rect x="3" y="14" width="7" height="7" rx="1"></rect>
-            <path d="M14 14h3v3h-3z"></path>
-            <path d="M19 14h2v2"></path>
-            <path d="M14 19h2v2"></path>
-            <path d="M19 19h2v2"></path>
-          </svg>
-          <span data-dash-i18n="scanQrBtn">ওয়েবক্যাম দিয়ে QR স্ক্যান করুন</span>
-        </button>
-
-        <div id="pairErrorBox" class="dash-error-box" hidden></div>
-      </div>
+      <div id="pairErrorBox" class="dash-error-box" hidden></div>
 
       <p class="dash-auth-note" data-dash-i18n="authPrivacy">
-        নিরাপত্তা: আপনার ডেটা শুধুমাত্র ভেরিফায়েড Google অ্যাকাউন্ট অথবা আপনার দেওয়া এনক্রিপ্টেড Temporary Key দিয়েই খোলা যাবে।
+        Settings → Secret Code থেকে কোড এনে এখানে দিন।
       </p>
     </section>
 
-    <!-- Authenticated Dashboard -->
+    <!-- Full-Access Dashboard -->
     <section id="dashContent" hidden>
-      <!-- Profile & Status Bar -->
+      <!-- Profile & Live Status Bar -->
       <div class="dash-profile-bar">
         <div class="dash-user-info">
           <img id="dashUserPhoto" class="dash-user-avatar" alt="" hidden />
           <div id="dashUserInitial" class="dash-user-avatar dash-avatar-fallback">F</div>
           <div>
             <h2 id="dashUserName">Focus User</h2>
-            <p id="dashUserEmail"></p>
+            <p id="dashUserSubtitle"></p>
           </div>
         </div>
         <div class="dash-pills-row">
           <span class="dash-pill" id="dashModePill">NORMAL</span>
-          <span class="dash-pill pill-amber" id="dashPairBadge" hidden>Paired • Read-Only</span>
           <span class="dash-pill pill-teal" id="dashSyncStatus">● Live</span>
         </div>
       </div>
@@ -130,9 +107,9 @@
       <!-- KPI Summary Cards -->
       <div class="dash-kpi-grid">
         <article class="dash-kpi-card">
-          <span class="kpi-label" data-dash-i18n="kpiScore">সর্বশেষ ফোকাস স্কোর</span>
+          <span class="kpi-label" data-dash-i18n="kpiScore">ফোকাস স্কোর</span>
           <strong id="kpiScore">—</strong>
-          <small id="kpiScoreDate" data-dash-i18n="kpiNoLog">এখনো লগ নেই</small>
+          <small id="kpiScoreDate">—</small>
         </article>
         <article class="dash-kpi-card">
           <span class="kpi-label" data-dash-i18n="kpiTasks">বাকি টাস্ক</span>
@@ -140,9 +117,9 @@
           <small id="kpiTasksDone">0 Done</small>
         </article>
         <article class="dash-kpi-card">
-          <span class="kpi-label" data-dash-i18n="kpiFocusGoal">দৈনিক ফোকাস গোল</span>
-          <strong id="kpiFocusGoal">180m</strong>
-          <small id="kpiSocialLimit">Social: —</small>
+          <span class="kpi-label" data-dash-i18n="kpiFocusGoal">দৈনিক ফোকাস</span>
+          <strong id="kpiFocusGoal">0 / 180m</strong>
+          <small id="kpiSocialLimit">Social: 0m</small>
         </article>
         <article class="dash-kpi-card">
           <span class="kpi-label" data-dash-i18n="kpiBlocked">ব্লকড অ্যাপস</span>
@@ -151,10 +128,30 @@
         </article>
       </div>
 
-      <!-- Empty Sync Hint (shown only if no synced docs found yet) -->
+      <!-- Live Focus Timer Card -->
+      <section class="dash-timer-bar" id="dashTimerBar">
+        <div class="dash-timer-info">
+          <span class="dash-timer-badge" id="timerPhaseBadge">READY</span>
+          <div>
+            <strong id="timerTaskTitle">Deep Focus Session</strong>
+            <small id="timerClockDisplay">25:00</small>
+          </div>
+        </div>
+        <div class="dash-timer-controls" id="dashTimerControls">
+          <select id="timerTaskSelect" aria-label="Focus task"></select>
+          <input type="number" id="timerMinutesInput" min="1" max="180" value="25" aria-label="Focus minutes" />
+          <button type="button" class="btn btn-primary btn-sm" id="timerStartBtn" data-dash-i18n="timerStart">▶ শুরু করুন</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="timerPauseBtn" hidden data-dash-i18n="timerPause">⏸ পজ</button>
+          <button type="button" class="btn btn-primary btn-sm" id="timerResumeBtn" hidden data-dash-i18n="timerResume">▶ চালান</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="timerSkipBreakBtn" hidden data-dash-i18n="timerSkipBreak">ব্রেক স্কিপ</button>
+          <button type="button" class="btn btn-danger-outline btn-sm" id="timerEndBtn" hidden data-dash-i18n="timerEnd">■ শেষ করুন</button>
+        </div>
+      </section>
+
+      <!-- Empty Sync Hint -->
       <div id="dashEmptySyncHint" class="dash-hint-banner" hidden>
         <span data-dash-i18n="emptySyncHint">
-          আপনার অ্যাকাউন্টে এখনো ক্লাউড ব্যাকআপ ডেটা পাওয়া যায়নি। মোবাইল অ্যাপে <strong>Settings → Cloud Sync &amp; Backup → Backup Now</strong> চাপলেই সব টাস্ক, রুটিন ও রিপোর্ট এখানে সাথে সাথে চলে আসবে!
+          আপনার অ্যাকাউন্টে এখনো ক্লাউড ডেটা পাওয়া যায়নি। মোবাইল অ্যাপে Backup Now চাপুন অথবা এখানে থেকেই নতুন টাস্ক ও রুটিন তৈরি করুন!
         </span>
       </div>
 
@@ -162,16 +159,18 @@
       <div class="filter-tabs dash-tabs" role="tablist">
         <button type="button" class="filter-tab active" data-tab="tasks" data-dash-i18n="tabTasks">টাস্ক</button>
         <button type="button" class="filter-tab" data-tab="routine" data-dash-i18n="tabRoutine">রুটিন</button>
-        <button type="button" class="filter-tab" data-tab="reports" data-dash-i18n="tabReports">রিপোর্ট ও সেশন</button>
-        <button type="button" class="filter-tab" data-tab="blocker" data-dash-i18n="tabBlocker">ব্লকড অ্যাপস</button>
+        <button type="button" class="filter-tab" data-tab="blocker" data-dash-i18n="tabBlocker">অ্যাপ ব্লকার</button>
+        <button type="button" class="filter-tab" data-tab="reports" data-dash-i18n="tabReports">রিপোর্ট ও লগ</button>
+        <button type="button" class="filter-tab" data-tab="settings" data-dash-i18n="tabSettings">সেটিংস</button>
       </div>
 
-      <!-- Tasks Panel -->
+      <!-- TASKS PANEL -->
       <div class="dash-panel" id="panel-tasks">
-        <div class="dash-card" id="dashAddTaskCard">
+        <div class="dash-card">
           <h3 data-dash-i18n="addTaskTitle">নতুন টাস্ক যোগ করুন</h3>
           <form id="dashAddTaskForm" class="dash-task-form">
             <input type="text" id="newTaskTitle" maxlength="160" required placeholder="টাস্কের নাম লিখুন..." data-dash-placeholder="taskPlaceholder" />
+            <input type="text" id="newTaskDesc" maxlength="400" placeholder="বিবরণ (ঐচ্ছিক)..." data-dash-placeholder="taskDescPlaceholder" />
             <div class="dash-form-row">
               <select id="newTaskCategory" aria-label="Category">
                 <option value="OFFICE_WORK">Office Work</option>
@@ -190,7 +189,13 @@
                 <option value="CRITICAL">Critical</option>
                 <option value="LOW">Low</option>
               </select>
-              <input type="number" id="newTaskMinutes" min="1" max="600" value="30" aria-label="Minutes" />
+              <select id="newTaskRecurrence" aria-label="Recurrence">
+                <option value="NONE">One-time</option>
+                <option value="DAILY">Daily</option>
+                <option value="WEEKDAYS">Weekdays</option>
+                <option value="WEEKLY">Weekly</option>
+              </select>
+              <input type="number" id="newTaskMinutes" min="5" max="480" value="30" aria-label="Minutes" />
               <label class="dash-check-label">
                 <input type="checkbox" id="newTaskMandatory" />
                 <span data-dash-i18n="mandatoryLabel">Required</span>
@@ -200,28 +205,97 @@
           </form>
         </div>
 
-        <div id="dashReadOnlyNote" class="dash-hint-banner dash-readonly-note" hidden>
-          <span data-dash-i18n="readOnlyNote">
-            আপনি Temporary Key / QR দিয়ে <strong>Read-Only</strong> মোডে যুক্ত আছেন। টাস্ক যোগ, এডিট বা ডিলিট করতে উপরে ডিসকানেক্ট করে Google দিয়ে সাইন ইন করুন।
-          </span>
-        </div>
-
-        <div class="dash-subfilter-row">
-          <button type="button" class="dash-chip active" data-tfilter="all" data-dash-i18n="filterAll">সব</button>
-          <button type="button" class="dash-chip" data-tfilter="left" data-dash-i18n="filterLeft">বাকি</button>
-          <button type="button" class="dash-chip" data-tfilter="done" data-dash-i18n="filterDone">সম্পন্ন</button>
+        <div class="dash-toolbar-row">
+          <div class="dash-subfilter-row">
+            <button type="button" class="dash-chip active" data-tfilter="all" data-dash-i18n="filterAll">সব</button>
+            <button type="button" class="dash-chip" data-tfilter="left" data-dash-i18n="filterLeft">বাকি</button>
+            <button type="button" class="dash-chip" data-tfilter="required" data-dash-i18n="filterReq">Required</button>
+            <button type="button" class="dash-chip" data-tfilter="done" data-dash-i18n="filterDone">সম্পন্ন</button>
+          </div>
+          <input type="search" id="taskSearchInput" class="dash-search-input" placeholder="টাস্ক খুঁজুন..." data-dash-placeholder="searchPlaceholder" />
         </div>
 
         <div id="dashTaskList" class="dash-list"></div>
       </div>
 
-      <!-- Routine Panel -->
+      <!-- ROUTINE PANEL -->
       <div class="dash-panel" id="panel-routine" hidden>
+        <div class="dash-card">
+          <h3 data-dash-i18n="addRoutineTitle">নতুন রুটিন ব্লক যোগ করুন</h3>
+          <form id="dashAddRoutineForm" class="dash-task-form">
+            <input type="text" id="newRoutineTitle" maxlength="120" required placeholder="রুটিনের নাম লিখুন..." data-dash-placeholder="routinePlaceholder" />
+            <div class="dash-form-row">
+              <label class="dash-inline-field">
+                <span data-dash-i18n="startTime">শুরু</span>
+                <input type="time" id="newRoutineStart" value="09:00" required />
+              </label>
+              <label class="dash-inline-field">
+                <span data-dash-i18n="endTime">শেষ</span>
+                <input type="time" id="newRoutineEnd" value="10:00" required />
+              </label>
+              <select id="newRoutineType" aria-label="Block Type">
+                <option value="WORK">WORK</option>
+                <option value="ROUTINE">ROUTINE</option>
+                <option value="LEARNING">LEARNING</option>
+                <option value="GROWTH">GROWTH</option>
+                <option value="HEALTH">HEALTH</option>
+                <option value="FAMILY">FAMILY</option>
+                <option value="PLANNING">PLANNING</option>
+                <option value="REVIEW">REVIEW</option>
+                <option value="REST">REST</option>
+              </select>
+              <label class="dash-check-label">
+                <input type="checkbox" id="newRoutineAlarm" checked />
+                <span>⏰ Alarm</span>
+              </label>
+              <label class="dash-check-label">
+                <input type="checkbox" id="newRoutineVoice" checked />
+                <span>🎙 Voice</span>
+              </label>
+              <button type="submit" class="btn btn-primary btn-sm" id="addRoutineSubmitBtn" data-dash-i18n="addBtn">+ যোগ করুন</button>
+            </div>
+          </form>
+        </div>
+
         <div id="dashRoutineList" class="dash-list"></div>
       </div>
 
-      <!-- Reports & Sessions Panel -->
+      <!-- APP BLOCKER PANEL -->
+      <div class="dash-panel" id="panel-blocker" hidden>
+        <div class="dash-card">
+          <h3 data-dash-i18n="globalLimitTitle">দৈনিক সোশ্যাল মিডিয়া লিমিট</h3>
+          <form id="globalSocialLimitForm" class="dash-form-row">
+            <input type="number" id="globalSocialLimitInput" min="0" max="480" value="0" aria-label="Daily social limit minutes" />
+            <span class="dash-muted-text" data-dash-i18n="limitMinutesHint">মিনিট/দিন (০ = কোনো লিমিট নেই)</span>
+            <button type="submit" class="btn btn-primary btn-sm" data-dash-i18n="saveBtn">সেভ করুন</button>
+          </form>
+        </div>
+
+        <div id="dashBlockedList" class="dash-list"></div>
+      </div>
+
+      <!-- REPORTS & DAILY LOGS PANEL -->
       <div class="dash-panel" id="panel-reports" hidden>
+        <div class="dash-card">
+          <h3 data-dash-i18n="saveLogTitle">আজকের ডেইলি রিপোর্ট লিখুন / আপডেট করুন</h3>
+          <form id="dashDailyLogForm" class="dash-task-form">
+            <input type="text" id="logCompletedInput" maxlength="400" placeholder="আজ কী সম্পন্ন করেছেন..." data-dash-placeholder="logCompletedPlaceholder" />
+            <input type="text" id="logFailedInput" maxlength="300" placeholder="কী বাকি থাকল..." data-dash-placeholder="logFailedPlaceholder" />
+            <input type="text" id="logImproveInput" maxlength="300" placeholder="আগামীকাল কীভাবে উন্নতি করবেন..." data-dash-placeholder="logImprovePlaceholder" />
+            <div class="dash-form-row">
+              <label class="dash-inline-field">
+                <span data-dash-i18n="focusMinLabel">Focus (m)</span>
+                <input type="number" id="logFocusMin" min="0" max="1440" value="0" />
+              </label>
+              <label class="dash-inline-field">
+                <span data-dash-i18n="socialMinLabel">Social (m)</span>
+                <input type="number" id="logSocialMin" min="0" max="1440" value="0" />
+              </label>
+              <button type="submit" class="btn btn-primary btn-sm" data-dash-i18n="saveLogBtn">রিপোর্ট সেভ করুন</button>
+            </div>
+          </form>
+        </div>
+
         <div class="dash-two-col">
           <div>
             <h3 class="dash-sec-title" data-dash-i18n="dailyLogsHeading">ডেইলি লগ ও ফোকাস স্কোর</h3>
@@ -234,12 +308,129 @@
         </div>
       </div>
 
-      <!-- Blocked Apps Panel -->
-      <div class="dash-panel" id="panel-blocker" hidden>
-        <div id="dashBlockedList" class="dash-list"></div>
+      <!-- SETTINGS PANEL -->
+      <div class="dash-panel" id="panel-settings" hidden>
+        <div class="dash-card">
+          <h3 data-dash-i18n="settingsControlTitle">রিমোট অ্যাপ সেটিংস (মোবাইলে সাথে সাথে আপডেট হবে)</h3>
+          <form id="dashSettingsForm" class="dash-settings-grid">
+            <label class="dash-setting-field">
+              <span data-dash-i18n="setTheme">কালার থিম</span>
+              <select id="setThemeSelect">
+                <option value="MIDNIGHT_COMMANDER">Midnight Commander</option>
+                <option value="OCEAN_SLATE">Ocean Slate</option>
+                <option value="FOREST_NIGHT">Forest Night</option>
+                <option value="AMOLED_NOIR">AMOLED Noir</option>
+                <option value="NATURAL_DAYLIGHT">Natural Daylight</option>
+                <option value="WARM_SUNRISE">Warm Sunrise</option>
+                <option value="LAVENDER_BLOOM">Lavender Bloom</option>
+              </select>
+            </label>
+            <label class="dash-setting-field">
+              <span data-dash-i18n="setLanguage">অ্যাপের ভাষা</span>
+              <select id="setLanguageSelect">
+                <option value="BANGLA">বাংলা</option>
+                <option value="BANGLISH">Banglish</option>
+                <option value="ENGLISH">English</option>
+              </select>
+            </label>
+            <label class="dash-setting-field">
+              <span data-dash-i18n="setDiscipline">ডিসিপ্লিন মোড</span>
+              <select id="setDisciplineSelect">
+                <option value="NORMAL">Normal</option>
+                <option value="STRICT">Strict</option>
+                <option value="DEEP_FOCUS">Deep Focus</option>
+                <option value="IRONCLAD">Ironclad</option>
+              </select>
+            </label>
+            <label class="dash-setting-field">
+              <span data-dash-i18n="setFocusGoal">দৈনিক ফোকাস গোল (মিনিট)</span>
+              <input type="number" id="setFocusGoalInput" min="15" max="720" value="180" />
+            </label>
+            <label class="dash-setting-field">
+              <span data-dash-i18n="setSocialLimit">সোশ্যাল লিমিট (মিনিট/দিন)</span>
+              <input type="number" id="setSocialLimitInput" min="0" max="480" value="0" />
+            </label>
+            <label class="dash-setting-field">
+              <span data-dash-i18n="setBlockHours">ব্লকিং সময় (শুরু – শেষ ঘণ্টা)</span>
+              <div class="dash-pair-inline">
+                <input type="number" id="setBlockStartHour" min="0" max="23" value="7" />
+                <span>–</span>
+                <input type="number" id="setBlockEndHour" min="0" max="23" value="23" />
+              </div>
+            </label>
+
+            <label class="dash-switch-row">
+              <span data-dash-i18n="setBlockSchedule">ব্লকিং সিডিউল চালু</span>
+              <input type="checkbox" id="setBlockScheduleToggle" />
+            </label>
+            <label class="dash-switch-row">
+              <span data-dash-i18n="setQuietHours">Quiet Hours চালু</span>
+              <input type="checkbox" id="setQuietHoursToggle" />
+            </label>
+            <label class="dash-switch-row">
+              <span data-dash-i18n="setTtsEnabled">ভয়েস কোচ / TTS চালু</span>
+              <input type="checkbox" id="setTtsToggle" />
+            </label>
+            <label class="dash-switch-row">
+              <span data-dash-i18n="setAutoGuard">ফোকাসে অটো শিল্ড চালু</span>
+              <input type="checkbox" id="setAutoGuardToggle" />
+            </label>
+            <label class="dash-switch-row">
+              <span data-dash-i18n="setKeepScreen">ফোকাসে স্ক্রিন অন রাখুন</span>
+              <input type="checkbox" id="setKeepScreenToggle" />
+            </label>
+            <label class="dash-switch-row">
+              <span data-dash-i18n="setProtectEssential">WhatsApp ও জরুরি মেসেজ সুরক্ষা</span>
+              <input type="checkbox" id="setProtectEssentialToggle" />
+            </label>
+
+            <div class="dash-settings-actions">
+              <button type="submit" class="btn btn-primary" data-dash-i18n="saveSettingsBtn">সব সেটিংস মোবাইলে পাঠান ও সেভ করুন</button>
+            </div>
+          </form>
+        </div>
       </div>
     </section>
   </main>
+
+  <!-- Edit Task Modal -->
+  <div id="editTaskModal" class="dash-modal" role="dialog" aria-modal="true" aria-labelledby="editTaskTitleHeading" hidden>
+    <div class="dash-modal-card dash-modal-wide">
+      <h3 id="editTaskTitleHeading" data-dash-i18n="editTaskHeading">টাস্ক এডিট করুন</h3>
+      <form id="editTaskForm" class="dash-task-form">
+        <input type="text" id="editTaskTitle" maxlength="160" required />
+        <input type="text" id="editTaskDesc" maxlength="400" placeholder="বিবরণ..." />
+        <div class="dash-form-row">
+          <select id="editTaskCategory">
+            <option value="OFFICE_WORK">Office Work</option>
+            <option value="FREELANCING">Freelancing</option>
+            <option value="ENGLISH_LEARNING">English Learning</option>
+            <option value="WEBSITE_DEVELOPMENT">Website Development</option>
+            <option value="SKILL_DEVELOPMENT">Skill Development</option>
+            <option value="PERSONAL_DEVELOPMENT">Personal Development</option>
+            <option value="FAMILY">Family</option>
+            <option value="HEALTH">Health</option>
+            <option value="OTHER">Other</option>
+          </select>
+          <select id="editTaskPriority">
+            <option value="LOW">Low</option>
+            <option value="MEDIUM">Medium</option>
+            <option value="HIGH">High</option>
+            <option value="CRITICAL">Critical</option>
+          </select>
+          <input type="number" id="editTaskMinutes" min="5" max="480" value="30" />
+          <label class="dash-check-label">
+            <input type="checkbox" id="editTaskMandatory" />
+            <span>Required</span>
+          </label>
+        </div>
+        <div class="dash-modal-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="editTaskCancelBtn" data-dash-i18n="cancel">বাতিল</button>
+          <button type="submit" class="btn btn-primary btn-sm" data-dash-i18n="saveBtn">সেভ করুন</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <!-- Webcam QR Scanner Modal -->
   <div id="qrScannerModal" class="dash-modal" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle" hidden>

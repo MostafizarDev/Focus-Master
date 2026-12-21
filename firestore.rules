@@ -351,8 +351,7 @@ service cloud.firestore {
       allow delete: if isOwner(userId) && docId == 'preferences';
     }
 
-    // Encrypted temporary Mobile -> Web pairing sessions (AES-256-GCM ciphertext only).
-    // Document ID is SHA-256 hash of the 10-char temp key; listing is forbidden.
+    // Encrypted temporary Mobile -> Web pairing sessions (legacy one-time snapshot)
     match /pair_sessions/{sessionId} {
       allow list: if false;
       allow get: if isValidId(sessionId) &&
@@ -382,5 +381,100 @@ service cloud.firestore {
       allow update: if false;
       allow delete: if isOwner(existing().ownerUid);
     }
+
+    // Owner-only private index of active WhatsApp-Web-style linked PC sessions
+    match /users/{userId}/linked_devices/{sessionId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(sessionId) && sessionId.size() == 64;
+      allow create, update: if isOwner(userId) &&
+                               isValidId(sessionId) &&
+                               sessionId.size() == 64 &&
+                               incoming().keys().hasAll(['sessionId', 'ownerUid', 'deviceLabel', 'revoked', 'createdAtMillis', 'lastActiveMillis']) &&
+                               incoming().keys().hasOnly(['sessionId', 'ownerUid', 'deviceLabel', 'revoked', 'createdAtMillis', 'lastActiveMillis', 'formattedCodeHint']) &&
+                               incoming().sessionId == sessionId &&
+                               incoming().ownerUid == userId &&
+                               incoming().deviceLabel is string && incoming().deviceLabel.size() <= 120 &&
+                               incoming().revoked is bool &&
+                               incoming().createdAtMillis is int && incoming().createdAtMillis >= 0 &&
+                               incoming().lastActiveMillis is int && incoming().lastActiveMillis >= 0 &&
+                               (!('formattedCodeHint' in incoming()) || (incoming().formattedCodeHint is string && incoming().formattedCodeHint.size() <= 20));
+      allow delete: if isOwner(userId) && isValidId(sessionId);
+    }
+
+    // WhatsApp-Web-style end-to-end encrypted live bidirectional linked device channel.
+    // Document ID is SHA-256("fm_link_" + key); listing is strictly forbidden.
+    match /linked_devices/{sessionId} {
+      allow list: if false;
+      allow get: if isValidId(sessionId) && sessionId.size() == 64;
+      allow create: if isSignedIn() &&
+                       isValidId(sessionId) &&
+                       sessionId.size() == 64 &&
+                       incoming().keys().hasAll(['ownerUid', 'stateCipher', 'stateIv', 'stateSalt', 'stateSeq', 'revoked', 'deviceLabel', 'createdAt', 'updatedAt', 'lastSeenByWebMillis']) &&
+                       incoming().keys().hasOnly(['ownerUid', 'stateCipher', 'stateIv', 'stateSalt', 'stateSeq', 'revoked', 'deviceLabel', 'createdAt', 'updatedAt', 'lastSeenByWebMillis']) &&
+                       incoming().ownerUid is string &&
+                       incoming().ownerUid == request.auth.uid &&
+                       incoming().stateCipher is string &&
+                       incoming().stateCipher.size() >= 16 &&
+                       incoming().stateCipher.size() <= 400000 &&
+                       incoming().stateIv is string && incoming().stateIv.size() >= 12 && incoming().stateIv.size() <= 64 &&
+                       incoming().stateSalt is string && incoming().stateSalt.size() >= 12 && incoming().stateSalt.size() <= 64 &&
+                       incoming().stateSeq is int && incoming().stateSeq >= 0 &&
+                       incoming().revoked is bool &&
+                       incoming().deviceLabel is string && incoming().deviceLabel.size() <= 120 &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().lastSeenByWebMillis is int && incoming().lastSeenByWebMillis >= 0;
+      allow update: if isValidId(sessionId) && sessionId.size() == 64 && (
+                       (
+                         isOwner(existing().ownerUid) &&
+                         incoming().ownerUid == existing().ownerUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().keys().hasOnly(['ownerUid', 'stateCipher', 'stateIv', 'stateSalt', 'stateSeq', 'revoked', 'deviceLabel', 'createdAt', 'updatedAt', 'lastSeenByWebMillis']) &&
+                         incoming().stateCipher is string && incoming().stateCipher.size() >= 16 && incoming().stateCipher.size() <= 400000 &&
+                         incoming().stateIv is string && incoming().stateIv.size() >= 12 && incoming().stateIv.size() <= 64 &&
+                         incoming().stateSalt is string && incoming().stateSalt.size() >= 12 && incoming().stateSalt.size() <= 64 &&
+                         incoming().stateSeq is int && incoming().stateSeq >= 0 &&
+                         incoming().revoked is bool &&
+                         incoming().deviceLabel is string && incoming().deviceLabel.size() <= 120 &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().lastSeenByWebMillis is int && incoming().lastSeenByWebMillis >= 0
+                       ) ||
+                       (
+                         existing().revoked == false &&
+                         incoming().ownerUid == existing().ownerUid &&
+                         incoming().stateCipher == existing().stateCipher &&
+                         incoming().stateIv == existing().stateIv &&
+                         incoming().stateSalt == existing().stateSalt &&
+                         incoming().stateSeq == existing().stateSeq &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['revoked', 'deviceLabel', 'lastSeenByWebMillis', 'updatedAt']) &&
+                         incoming().revoked is bool &&
+                         incoming().deviceLabel is string && incoming().deviceLabel.size() <= 120 &&
+                         incoming().lastSeenByWebMillis is int && incoming().lastSeenByWebMillis >= 0 &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time
+                       )
+                     );
+      allow delete: if isOwner(existing().ownerUid);
+
+      match /commands/{cmdId} {
+        allow list, get, update, delete: if isOwner(get(/databases/$(database)/documents/linked_devices/$(sessionId)).data.ownerUid);
+        allow create: if isValidId(sessionId) &&
+                         sessionId.size() == 64 &&
+                         isValidId(cmdId) &&
+                         get(/databases/$(database)/documents/linked_devices/$(sessionId)).data.revoked == false &&
+                         incoming().keys().hasAll(['cmdCipher', 'iv', 'status', 'createdAt']) &&
+                         incoming().keys().hasOnly(['cmdCipher', 'iv', 'status', 'createdAt']) &&
+                         incoming().cmdCipher is string &&
+                         incoming().cmdCipher.size() >= 16 &&
+                         incoming().cmdCipher.size() <= 16000 &&
+                         incoming().iv is string &&
+                         incoming().iv.size() >= 12 &&
+                         incoming().iv.size() <= 64 &&
+                         incoming().status == 'PENDING' &&
+                         incoming().createdAt is timestamp &&
+                         incoming().createdAt <= request.time;
+      }
+    }
   }
 }
+

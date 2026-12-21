@@ -7,7 +7,7 @@
   <meta name="description" content="Focus Master — Android app for daily tasks, Pomodoro focus timer, routine voice alarms, AI Coach & Assistant, and strict app blocking. Developed by Mostafizar Rahman." />
   <meta name="theme-color" content="#0D1B2A" />
   <meta property="og:site_name" content="Focus Master" />
-  <meta property="og:title" content="Focus Master v2.3.0 — Focus Timer, AI Coach & App Blocker" />
+  <meta property="og:title" content="Focus Master v2.3.1 — Focus Timer, AI Coach & App Blocker" />
   <meta property="og:description" content="আগে দায়িত্ব, পরে বিনোদন! Daily tasks, Pomodoro timer, voice alarm routines, AI Coach & Assistant, and strict app blocking — 100% free & ad-free Android app." />
   <meta property="og:image" content="https://focusmaster-app.vercel.app/assets/og-preview.jpg" />
   <meta property="og:image:width" content="1200" />
@@ -15,7 +15,7 @@
   <meta property="og:url" content="https://focusmaster-app.vercel.app/" />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Focus Master v2.3.0 — Focus Timer, AI Coach & App Blocker" />
+  <meta name="twitter:title" content="Focus Master v2.3.1 — Focus Timer, AI Coach & App Blocker" />
   <meta name="twitter:description" content="Daily tasks, Pomodoro timer, voice alarms, AI Coach & Assistant, and strict app blocking — free & ad-free Android app." />
   <meta name="twitter:image" content="https://focusmaster-app.vercel.app/assets/og-preview.jpg" />
   <link rel="canonical" href="https://focusmaster-app.vercel.app/" />
@@ -36,7 +36,7 @@
         <img src="assets/logo.jpg" alt="Focus Master Logo" class="brand-logo" />
         <div class="brand-text">
           <span class="brand-name">Focus Master</span>
-          <span class="brand-ver">v2.3.0</span>
+          <span class="brand-ver" id="brandVersionBadge">v2.3.1</span>
         </div>
       </a>
 
@@ -56,7 +56,7 @@
           <span class="lang-pill" data-lang="bn">বাংলা</span>
           <span class="lang-pill" data-lang="en">EN</span>
         </button>
-        <a href="https://github.com/MostafizarDev/Focus-Master/releases/download/v2.3.0/FocusMaster-v2.3.0.apk" class="btn btn-sm btn-primary hide-xs" id="headerDownloadBtn" data-i18n="btnDownloadShort" rel="noopener noreferrer">APK</a>
+        <a href="https://github.com/MostafizarDev/Focus-Master/releases/download/V2.3.1/FocusMaster-v2.3.1.apk" class="btn btn-sm btn-primary hide-xs" id="headerDownloadBtn" data-i18n="btnDownloadShort" rel="noopener noreferrer">APK</a>
         <button class="mobile-menu-btn" id="mobileMenuBtn" type="button" aria-label="Menu" aria-expanded="false">
           <span></span><span></span><span></span>
         </button>
@@ -93,9 +93,9 @@
           </p>
 
           <div class="hero-cta">
-            <a href="https://github.com/MostafizarDev/Focus-Master/releases/download/v2.3.0/FocusMaster-v2.3.0.apk" class="btn btn-primary btn-lg" id="heroDownloadBtn" rel="noopener noreferrer">
+            <a href="https://github.com/MostafizarDev/Focus-Master/releases/download/V2.3.1/FocusMaster-v2.3.1.apk" class="btn btn-primary btn-lg" id="heroDownloadBtn" rel="noopener noreferrer">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              <span data-i18n="heroBtnDownload">APK ডাউনলোড করুন (v2.3.0)</span>
+              <span data-i18n="heroBtnDownload">APK ডাউনলোড করুন (v2.3.1)</span>
             </a>
             <a href="#screenshots" class="btn btn-secondary btn-lg">
               <span data-i18n="heroBtnExplore">অ্যাপের সব পেজ দেখুন</span>
@@ -125,7 +125,7 @@
         <!-- Real App Screenshot Preview -->
         <div class="hero-visual">
           <div class="hero-phone-wrap">
-            <span class="hero-float-pill top-pill" id="heroLiveBadge">🟢 Live App • v2.3.0</span>
+            <span class="hero-float-pill top-pill" id="heroLiveBadge">🟢 Live App • v2.3.1</span>
             <div class="phone-frame hero-phone">
               <div class="phone-notch"></div>
               <div class="hero-screen-box">
@@ -327,11 +327,11 @@
             <img src="assets/logo.jpg" alt="Focus Master" class="download-logo" />
             <div>
               <span class="section-tag" data-i18n="dlTag">ফ্রি Android ডাউনলোড</span>
-              <h2 data-i18n="dlTitle">Focus Master v2.3.0 ডাউনলোড করুন</h2>
+              <h2 data-i18n="dlTitle">Focus Master v2.3.1 ডাউনলোড করুন</h2>
               <p data-i18n="dlDesc">হালকা, নিরাপদ, অ্যাড-ফ্রি এবং অফলাইন ও ক্লাউড ব্যাকআপ সুবিধাযুক্ত। যে কোনো Android 7.0+ ফোনে সহজেই চলবে।</p>
               <div class="dl-meta">
-                <span>📦 v2.3.0 (Build 5)</span>
-                <span>💾 31.7 MB</span>
+                <span id="dlVersionMeta">📦 v2.3.1</span>
+                <span id="dlSizeMeta">💾 31.0 MB</span>
                 <span>🤖 Android 7.0+</span>
                 <span>🛡️ No Ads</span>
                 <span>🌐 focusmaster-app.vercel.app</span>
@@ -340,7 +340,7 @@
           </div>
 
           <div class="download-actions">
-            <a href="https://github.com/MostafizarDev/Focus-Master/releases/download/v2.3.0/FocusMaster-v2.3.0.apk" class="btn btn-primary btn-lg btn-block" id="directDownloadBtn" rel="noopener noreferrer">
+            <a href="https://github.com/MostafizarDev/Focus-Master/releases/download/V2.3.1/FocusMaster-v2.3.1.apk" class="btn btn-primary btn-lg btn-block" id="directDownloadBtn" rel="noopener noreferrer">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
               <span data-i18n="dlBtnPrimary">সরাসরি APK ডাউনলোড করুন</span>
             </a>
@@ -352,7 +352,7 @@
 
           <div class="changelog-strip">
             <div class="changelog-head">
-              <strong data-i18n="changelogTitle">✨ v2.3.0-এ নতুন যা যুক্ত হয়েছে</strong>
+              <strong data-i18n="changelogTitle">✨ v2.3.1-এ নতুন যা যুক্ত হয়েছে</strong>
             </div>
             <ul id="changelogList" data-i18n-list="changelogItems"></ul>
           </div>

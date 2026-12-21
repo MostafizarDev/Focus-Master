@@ -57,8 +57,8 @@ import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Psychology
-import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Settings
@@ -374,21 +374,16 @@ fun SettingsScreen(
                                 modifier = Modifier.weight(1f)
                             )
                         }
-                        val connectPcLabel = when (settings.uiLanguage) {
-                            UiLanguage.BANGLA -> "PC / Web কানেক্ট করুন (QR ও Key)"
-                            UiLanguage.BANGLISH -> "Connect PC / Web (QR & Key)"
-                            UiLanguage.ENGLISH -> "Connect PC / Web (QR & Temp Key)"
-                        }
-                        CommandTonalButton(
-                            text = connectPcLabel,
-                            icon = Icons.Default.QrCode2,
-                            accent = palette.tealPrimary,
-                            onClick = { showWebPairDialog = true },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("account_connect_pc_btn")
-                        )
                     }
+                    CommandTonalButton(
+                        text = "Secret Code",
+                        icon = Icons.Default.Key,
+                        accent = palette.tealPrimary,
+                        onClick = { showWebPairDialog = true },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("account_connect_pc_btn")
+                    )
                     if (!syncMessage.isNullOrBlank()) {
                         Text(syncMessage, style = MaterialTheme.typography.labelSmall, color = palette.blueSecondary)
                     }
@@ -1621,6 +1616,11 @@ fun SettingsScreen(
             displayName = syncUserProfile?.displayName?.takeIf { it.isNotBlank() }
                 ?: settings.preferredUserName.ifBlank { "Focus User" },
             uiLanguage = settings.uiLanguage,
+            isSignedIn = syncUserProfile != null,
+            onSignInGoogle = {
+                showWebPairDialog = false
+                onSignInGoogle()
+            },
             onDismiss = { showWebPairDialog = false }
         )
     }
