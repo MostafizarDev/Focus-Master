@@ -70,11 +70,27 @@ const DASH_I18N = {
     timerEnd: "■ শেষ করুন",
     emptySyncHint:
       "এখনো কোনো ডেটা পাওয়া যায়নি। মোবাইল অ্যাপে Backup Now চাপুন অথবা এখানে থেকেই নতুন টাস্ক ও রুটিন তৈরি করুন!",
+    tabHome: "হোম",
     tabTasks: "টাস্ক",
+    tabFocus: "ফোকাস",
     tabRoutine: "রুটিন",
-    tabBlocker: "অ্যাপ ব্লকার",
-    tabReports: "রিপোর্ট ও লগ",
+    tabBlocker: "ব্লকার",
+    tabReports: "রিপোর্ট",
     tabSettings: "সেটিংস",
+    quickStartFocus: "▶ ফোকাস শুরু",
+    quickAddTask: "+ নতুন টাস্ক",
+    progFocusLabel: "দৈনিক ফোকাস গোল",
+    progTasksLabel: "আজকের টাস্ক অগ্রগতি",
+    progSocialLabel: "সোশ্যাল মিডিয়া ব্যবহার",
+    homeTopTasksTitle: "প্রধান টাস্ক",
+    homeRoutineTitle: "আজকের রুটিন",
+    seeAll: "সব দেখুন →",
+    focusSubReady: "মনোযোগে কাজ করুন",
+    focusSubFocusing: "ডিপ ফোকাস চলছে...",
+    focusSubPaused: "বিরতিতে আছে",
+    focusSubBreak: "হালকা ব্রেক নিন",
+    focusSourceWeb: "সেশন শেষ হলে এখানে স্বয়ংক্রিয়ভাবে সেভ হবে।",
+    weeklyChartTitle: "গত ৭ দিনের ফোকাস বনাম সোশ্যাল",
     addTaskTitle: "নতুন টাস্ক যোগ করুন",
     taskPlaceholder: "টাস্কের নাম লিখুন...",
     taskDescPlaceholder: "বিবরণ (ঐচ্ছিক)...",
@@ -163,11 +179,27 @@ const DASH_I18N = {
     timerEnd: "■ End",
     emptySyncHint:
       "No data synced yet. Tap Backup Now in the Android app or create tasks and routines right here!",
+    tabHome: "Home",
     tabTasks: "Tasks",
+    tabFocus: "Focus",
     tabRoutine: "Routine",
-    tabBlocker: "App Blocker",
-    tabReports: "Reports & Logs",
+    tabBlocker: "Blocker",
+    tabReports: "Reports",
     tabSettings: "Settings",
+    quickStartFocus: "▶ Start Focus",
+    quickAddTask: "+ New Task",
+    progFocusLabel: "Daily Focus Goal",
+    progTasksLabel: "Today's Task Progress",
+    progSocialLabel: "Social Media Usage",
+    homeTopTasksTitle: "Priority Tasks",
+    homeRoutineTitle: "Today's Routine",
+    seeAll: "See All →",
+    focusSubReady: "Stay locked in",
+    focusSubFocusing: "Deep focus active...",
+    focusSubPaused: "Session paused",
+    focusSubBreak: "Take a short break",
+    focusSourceWeb: "Completed sessions save automatically.",
+    weeklyChartTitle: "7-Day Focus vs Social",
     addTaskTitle: "Add New Task",
     taskPlaceholder: "Enter task title...",
     taskDescPlaceholder: "Description (optional)...",
@@ -462,6 +494,7 @@ function applyUiMode() {
     content.hidden = true;
     logOutBtn.hidden = true;
     syncNowBtn.hidden = true;
+    syncPill.hidden = true;
     return;
   }
 
@@ -470,7 +503,8 @@ function applyUiMode() {
   content.hidden = false;
   logOutBtn.hidden = false;
   syncNowBtn.hidden = !isLinked;
-  syncPill.textContent = isLinked ? "● Linked PC • Live" : "● Cloud • Live";
+  syncPill.hidden = false;
+  syncPill.textContent = isLinked ? "● Live Sync" : "● Cloud Live";
 }
 
 function isLinkedMode() {
@@ -758,6 +792,241 @@ function renderKpis() {
 
   const empty = !state.tasks.length && !state.routines.length && !state.logs.length && !state.sessions.length && !state.blocked.length;
   document.getElementById("dashEmptySyncHint").hidden = !empty;
+
+  const avatarRing = document.getElementById("dashAvatarRing");
+  if (avatarRing) avatarRing.setAttribute("data-mode", mode);
+
+  const navBadge = document.getElementById("navTasksCount");
+  const leftCount = state.tasks.length - doneCount;
+  if (navBadge) {
+    navBadge.textContent = String(leftCount);
+    navBadge.hidden = leftCount <= 0;
+  }
+
+  renderHome(scoreVal, goal, socLim, todayFoc, todaySoc, doneCount);
+}
+
+const APP_THEMES_META = [
+  { id: "MIDNIGHT_COMMANDER", name: "Midnight", bg: "#0D1B2A", dot: "#14B8A6" },
+  { id: "OCEAN_SLATE", name: "Ocean", bg: "#0F172A", dot: "#0EA5E9" },
+  { id: "FOREST_NIGHT", name: "Forest", bg: "#0B1F1A", dot: "#10B981" },
+  { id: "AMOLED_NOIR", name: "AMOLED", bg: "#06080D", dot: "#5EEAD4" },
+  { id: "NATURAL_DAYLIGHT", name: "Daylight", bg: "#F2F7F6", dot: "#0D9488" },
+  { id: "WARM_SUNRISE", name: "Sunrise", bg: "#FBF8F3", dot: "#D97706" },
+  { id: "LAVENDER_BLOOM", name: "Lavender", bg: "#FAF9FF", dot: "#5F33E1" }
+];
+
+function applyWebTheme(themeId) {
+  currentTheme = themeId;
+  document.documentElement.setAttribute("data-theme", themeId);
+  localStorage.setItem("fm_theme", themeId);
+  const sel = document.getElementById("setThemeSelect");
+  if (sel) sel.value = themeId;
+  document.querySelectorAll("[data-theme-pick]").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.themePick === themeId);
+  });
+}
+
+function initThemePickers() {
+  const dots = document.getElementById("sidebarThemeDots");
+  if (dots) {
+    dots.replaceChildren();
+    APP_THEMES_META.forEach(th => {
+      const btn = el("button", `theme-dot-btn${currentTheme === th.id ? " active" : ""}`, "");
+      btn.type = "button";
+      btn.dataset.themePick = th.id;
+      btn.title = th.name;
+      btn.style.background = `linear-gradient(135deg, ${th.bg} 45%, ${th.dot} 45%)`;
+      btn.addEventListener("click", () => applyWebTheme(th.id));
+      dots.appendChild(btn);
+    });
+  }
+  const gallery = document.getElementById("settingsThemeGallery");
+  if (gallery) {
+    gallery.replaceChildren();
+    APP_THEMES_META.forEach(th => {
+      const card = el("button", `dash-theme-card${currentTheme === th.id ? " active" : ""}`, "");
+      card.type = "button";
+      card.dataset.themePick = th.id;
+      const swatch = el("span", "dash-theme-swatch", "");
+      swatch.style.background = `linear-gradient(135deg, ${th.bg} 48%, ${th.dot} 48%)`;
+      card.append(swatch, el("span", "", th.name));
+      card.addEventListener("click", () => applyWebTheme(th.id));
+      gallery.appendChild(card);
+    });
+  }
+}
+
+function switchTab(tabName) {
+  document.querySelectorAll(".dash-tabs .filter-tab").forEach(b => {
+    b.classList.toggle("active", b.dataset.tab === tabName);
+  });
+  document.querySelectorAll(".dash-panel").forEach(p => { p.hidden = true; });
+  const target = document.getElementById(`panel-${tabName}`);
+  if (target) target.hidden = false;
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function getRankForScore(score) {
+  if (score >= 85) return lang === "bn" ? "ফোকাস কমান্ডার" : "Focus Commander";
+  if (score >= 65) return lang === "bn" ? "ডিসিপ্লিন প্রো" : "Discipline Pro";
+  if (score >= 40) return lang === "bn" ? "রাইজিং ফোকাসার" : "Rising Focuser";
+  return lang === "bn" ? "ফোকাস রিক্রুট" : "Focus Recruit";
+}
+
+function renderHome(scoreVal, goal, socLim, todayFoc, todaySoc, doneCount) {
+  const hr = new Date().getHours();
+  const userName = (document.getElementById("dashUserName")?.textContent || "Focus User").split(" ")[0];
+  const greetEl = document.getElementById("homeGreeting");
+  if (greetEl) {
+    if (lang === "bn") {
+      greetEl.textContent = hr < 12 ? `শুভ সকাল, ${userName}` : hr < 17 ? `শুভ দুপুর, ${userName}` : hr < 20 ? `শুভ সন্ধ্যা, ${userName}` : `শুভ রাত্রি, ${userName}`;
+    } else {
+      greetEl.textContent = hr < 12 ? `Good morning, ${userName}` : hr < 17 ? `Good afternoon, ${userName}` : `Good evening, ${userName}`;
+    }
+  }
+  const dateEl = document.getElementById("homeDateLabel");
+  if (dateEl) {
+    dateEl.textContent = new Date().toLocaleDateString(lang === "bn" ? "bn-BD" : "en-US", {
+      weekday: "long", month: "short", day: "numeric"
+    });
+  }
+
+  const numericScore = scoreVal !== null && scoreVal !== undefined ? Math.max(0, Math.min(100, Number(scoreVal))) : 0;
+  const arc = document.getElementById("homeScoreRingArc");
+  if (arc) {
+    const circ = 364.42;
+    arc.style.strokeDashoffset = String(circ * (1 - numericScore / 100));
+  }
+  const scoreNumEl = document.getElementById("homeScoreNum");
+  if (scoreNumEl) scoreNumEl.textContent = scoreVal !== null && scoreVal !== undefined ? String(Math.round(numericScore)) : "—";
+
+  const rankEl = document.getElementById("homeRankPill");
+  if (rankEl) rankEl.textContent = getRankForScore(numericScore);
+  const streakEl = document.getElementById("homeStreakPill");
+  if (streakEl) streakEl.textContent = `🔥 ${state.streakDays || 0}d Streak`;
+
+  const focPct = Math.min(100, Math.round((todayFoc / Math.max(1, goal)) * 100));
+  const taskPct = state.tasks.length ? Math.round((doneCount / state.tasks.length) * 100) : 0;
+  const socPct = socLim > 0 ? Math.min(100, Math.round((todaySoc / socLim) * 100)) : Math.min(100, todaySoc);
+
+  const fBar = document.getElementById("homeFocusBarFill");
+  if (fBar) fBar.style.width = `${focPct}%`;
+  const tBar = document.getElementById("homeTaskBarFill");
+  if (tBar) tBar.style.width = `${taskPct}%`;
+  const sBar = document.getElementById("homeSocialBarFill");
+  if (sBar) {
+    sBar.style.width = `${socPct}%`;
+    sBar.className = `dash-bar-fill ${socLim > 0 && todaySoc >= socLim ? "fill-crimson" : "fill-amber"}`;
+  }
+  const fMeta = document.getElementById("homeFocusMeta");
+  if (fMeta) fMeta.textContent = `${todayFoc} / ${goal}m (${focPct}%)`;
+  const tMeta = document.getElementById("homeTaskMeta");
+  if (tMeta) tMeta.textContent = `${doneCount} / ${state.tasks.length} (${taskPct}%)`;
+  const sMeta = document.getElementById("homeSocialMeta");
+  if (sMeta) sMeta.textContent = socLim > 0 ? `${todaySoc} / ${socLim}m` : `${todaySoc}m`;
+
+  // Top pending tasks preview
+  const topBox = document.getElementById("homeTopTasksList");
+  if (topBox) {
+    topBox.replaceChildren();
+    const topTasks = state.tasks.filter(x => x.status !== "COMPLETED").slice(0, 4);
+    if (!topTasks.length) {
+      topBox.appendChild(el("div", "dash-empty", t("noTasks")));
+    } else {
+      topTasks.forEach(tk => {
+        const row = el("div", "dash-compact-item");
+        const left = el("div", "dash-compact-left");
+        const chk = el("button", "dash-check-circle", "✓");
+        chk.type = "button";
+        chk.addEventListener("click", () => toggleTaskDone(tk));
+        const info = el("div", "");
+        info.append(el("strong", "", tk.title || "Task"), el("small", "", `${tk.priority || "MEDIUM"} • ${tk.estimatedMinutes || 30}m`));
+        left.append(chk, info);
+        row.appendChild(left);
+        if (tk.mandatory) row.appendChild(el("span", "dash-badge req", "REQ"));
+        topBox.appendChild(row);
+      });
+    }
+  }
+
+  // Today's routine preview
+  const routBox = document.getElementById("homeTodayRoutineList");
+  if (routBox) {
+    routBox.replaceChildren();
+    const blocks = state.routines.slice(0, 4);
+    const todayKey = todayDateKey();
+    if (!blocks.length) {
+      routBox.appendChild(el("div", "dash-empty", t("noRoutine")));
+    } else {
+      blocks.forEach(bl => {
+        const doneToday = bl.completedDateKey === todayKey;
+        const row = el("div", "dash-compact-item");
+        const left = el("div", "dash-compact-left");
+        const chk = el("button", `dash-check-circle${doneToday ? " checked" : ""}`, "✓");
+        chk.type = "button";
+        chk.addEventListener("click", () => toggleRoutineDone(bl));
+        const info = el("div", "");
+        info.append(el("strong", "", bl.title || "Routine"), el("small", "", `${formatHourMin(bl.startHour, bl.startMinute)} – ${formatHourMin(bl.endHour, bl.endMinute)}`));
+        left.append(chk, info);
+        row.appendChild(left);
+        if (bl.blockType) row.appendChild(el("span", "dash-badge", bl.blockType));
+        routBox.appendChild(row);
+      });
+    }
+  }
+}
+
+/* ==================== Built-in Web Pomodoro Timer (when not linked to phone) ==================== */
+let localTimer = {
+  isRunning: false, isPaused: false, isBreakPhase: false,
+  taskTitle: "Deep Focus Work", plannedSeconds: 1500,
+  remainingSeconds: 1500, breakRemainingSeconds: 300,
+  intervalId: null
+};
+
+function stopLocalTimerInterval() {
+  if (localTimer.intervalId) { clearInterval(localTimer.intervalId); localTimer.intervalId = null; }
+}
+
+function playFocusChime() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(660, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.18);
+    gain.gain.setValueAtTime(0.16, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.45);
+  } catch (_) {}
+}
+
+function tickLocalTimer() {
+  if (!localTimer.isRunning || localTimer.isPaused) return;
+  if (localTimer.isBreakPhase) {
+    localTimer.breakRemainingSeconds = Math.max(0, localTimer.breakRemainingSeconds - 1);
+    if (localTimer.breakRemainingSeconds === 0) {
+      playFocusChime();
+      localTimer.isRunning = false;
+      localTimer.isBreakPhase = false;
+      stopLocalTimerInterval();
+      showToast(lang === "bn" ? "ব্রেক শেষ! পরের ফোকাস শুরু করুন।" : "Break complete! Ready for the next round.");
+    }
+  } else {
+    localTimer.remainingSeconds = Math.max(0, localTimer.remainingSeconds - 1);
+    if (localTimer.remainingSeconds === 0) {
+      playFocusChime();
+      localTimer.isBreakPhase = true;
+      localTimer.breakRemainingSeconds = 5 * 60;
+      showToast(lang === "bn" ? "দারুণ! ফোকাস সেশন সম্পন্ন — ৫ মিনিট ব্রেক।" : "Focus session complete! Enjoy a 5-min break.");
+    }
+  }
+  renderTimerBar();
 }
 
 function renderTimerBar() {
@@ -785,14 +1054,23 @@ function renderTimerBar() {
   });
   if (prevVal) taskSelect.value = prevVal;
 
-  const tm = state.timer;
+  const tm = isLinkedMode() ? state.timer : (localTimer.isRunning ? localTimer : null);
   const isActive = Boolean(tm && (tm.isRunning || tm.isBreakPhase));
+  const subEl = document.getElementById("timerModeSubLabel");
+  const ringArc = document.getElementById("focusRingArc");
+  const focusDot = document.getElementById("navFocusDot");
+  const RING_CIRC = 691.15;
+
   badge.classList.remove("is-paused", "is-break");
+  if (ringArc) ringArc.classList.remove("is-break");
+  if (focusDot) focusDot.hidden = !isActive;
 
   if (!isActive) {
     badge.textContent = "READY";
     titleEl.textContent = "Deep Focus Session";
     clockEl.textContent = `${pad2(minInput.value || 25)}:00`;
+    if (subEl) subEl.textContent = t("focusSubReady");
+    if (ringArc) ringArc.style.strokeDashoffset = "0";
     startBtn.hidden = false;
     pauseBtn.hidden = true;
     resumeBtn.hidden = true;
@@ -808,6 +1086,12 @@ function renderTimerBar() {
   if (tm.isBreakPhase) {
     badge.textContent = "BREAK";
     badge.classList.add("is-break");
+    if (ringArc) {
+      ringArc.classList.add("is-break");
+      const frac = Math.min(1, Math.max(0, (tm.breakRemainingSeconds || 0) / 300));
+      ringArc.style.strokeDashoffset = String(RING_CIRC * (1 - frac));
+    }
+    if (subEl) subEl.textContent = t("focusSubBreak");
     clockEl.textContent = formatMmSs(tm.breakRemainingSeconds);
     pauseBtn.hidden = true;
     resumeBtn.hidden = true;
@@ -815,12 +1099,18 @@ function renderTimerBar() {
   } else if (tm.isPaused) {
     badge.textContent = "PAUSED";
     badge.classList.add("is-paused");
+    if (subEl) subEl.textContent = t("focusSubPaused");
+    const total = Number(tm.plannedSeconds) || (Number(tm.plannedMinutes || 25) * 60);
+    if (ringArc) ringArc.style.strokeDashoffset = String(RING_CIRC * (1 - Math.min(1, (tm.remainingSeconds || 0) / Math.max(1, total))));
     clockEl.textContent = formatMmSs(tm.remainingSeconds);
     pauseBtn.hidden = true;
     resumeBtn.hidden = false;
     skipBreakBtn.hidden = true;
   } else {
     badge.textContent = "FOCUSING";
+    if (subEl) subEl.textContent = t("focusSubFocusing");
+    const total = Number(tm.plannedSeconds) || (Number(tm.plannedMinutes || 25) * 60);
+    if (ringArc) ringArc.style.strokeDashoffset = String(RING_CIRC * (1 - Math.min(1, (tm.remainingSeconds || 0) / Math.max(1, total))));
     clockEl.textContent = formatMmSs(tm.remainingSeconds);
     pauseBtn.hidden = false;
     resumeBtn.hidden = true;
@@ -840,6 +1130,14 @@ function renderTasks() {
     return true;
   });
 
+  const totalTasks = state.tasks.length;
+  const doneTotal = state.tasks.filter(x => x.status === "COMPLETED").length;
+  const pct = totalTasks ? Math.round((doneTotal / totalTasks) * 100) : 0;
+  const tpText = document.getElementById("taskProgressText");
+  if (tpText) tpText.textContent = `${doneTotal} / ${totalTasks} (${pct}%)`;
+  const tpBar = document.getElementById("taskProgressBarFill");
+  if (tpBar) tpBar.style.width = `${pct}%`;
+
   if (!filtered.length) {
     list.appendChild(el("div", "dash-empty", t("noTasks")));
     return;
@@ -847,26 +1145,27 @@ function renderTasks() {
 
   filtered.forEach(task => {
     const isDone = task.status === "COMPLETED";
-    const row = el("article", `dash-item${isDone ? " is-done" : ""}`);
+    const prio = task.priority || "MEDIUM";
+    const row = el("article", `dash-item prio-${prio}${isDone ? " is-done" : ""}`);
+    const checkBtn = el("button", `dash-check-circle${isDone ? " checked" : ""}`, "✓");
+    checkBtn.type = "button";
+    checkBtn.title = isDone ? "Mark pending" : "Mark completed";
+    checkBtn.addEventListener("click", () => toggleTaskDone(task));
+
     const main = el("div", "dash-item-main");
     main.appendChild(el("h4", "dash-item-title", task.title || "Untitled"));
     if (task.description) main.appendChild(el("p", "dash-item-desc", task.description));
 
     const meta = el("div", "dash-item-meta");
     if (task.mandatory) meta.appendChild(el("span", "dash-badge req", "REQUIRED"));
-    const prioClass = task.priority === "CRITICAL" ? "req" : task.priority === "HIGH" ? "high" : "";
-    meta.appendChild(el("span", `dash-badge ${prioClass}`.trim(), task.priority || "MEDIUM"));
+    const prioClass = prio === "CRITICAL" ? "req" : prio === "HIGH" ? "high" : "";
+    meta.appendChild(el("span", `dash-badge ${prioClass}`.trim(), prio));
     meta.appendChild(el("span", "dash-badge", `${task.estimatedMinutes || 30}m`));
     if (task.recurrence && task.recurrence !== "NONE") meta.appendChild(el("span", "dash-badge", task.recurrence));
     if (task.category) meta.appendChild(el("span", "", String(task.category).replace(/_/g, " ")));
     main.appendChild(meta);
 
     const actions = el("div", "dash-item-actions");
-    const toggleBtn = el("button", "dash-icon-btn", isDone ? "↺" : "✓");
-    toggleBtn.type = "button";
-    toggleBtn.title = isDone ? "Mark pending" : "Mark completed";
-    toggleBtn.addEventListener("click", () => toggleTaskDone(task));
-
     const editBtn = el("button", "dash-icon-btn", "✎");
     editBtn.type = "button";
     editBtn.title = "Edit task";
@@ -877,8 +1176,8 @@ function renderTasks() {
     delBtn.title = "Delete task";
     delBtn.addEventListener("click", () => removeTask(task.id));
 
-    actions.append(toggleBtn, editBtn, delBtn);
-    row.append(main, actions);
+    actions.append(editBtn, delBtn);
+    row.append(checkBtn, main, actions);
     list.appendChild(row);
   });
 }
@@ -893,7 +1192,7 @@ function renderRoutines() {
   const todayKey = todayDateKey();
   state.routines.forEach(block => {
     const doneToday = block.completedDateKey === todayKey;
-    const row = el("article", `dash-item${doneToday ? " is-done" : ""}`);
+    const row = el("article", `dash-item dash-timeline-node${doneToday ? " is-done" : ""}`);
     const main = el("div", "dash-item-main");
     main.appendChild(el("h4", "dash-item-title", block.title || "Routine"));
     const meta = el("div", "dash-item-meta");
@@ -986,6 +1285,30 @@ function renderReports() {
     document.getElementById("logImproveInput").value = today?.improveTomorrow || "";
     document.getElementById("logFocusMin").value = String(today?.focusedWorkMinutes ?? state.todayFocusMinutes ?? 0);
     document.getElementById("logSocialMin").value = String(today?.socialMediaWastedMinutes ?? state.todaySocialMinutes ?? 0);
+  }
+
+  const chartBox = document.getElementById("reportsChartBars");
+  if (chartBox) {
+    chartBox.replaceChildren();
+    const recent = [...state.logs].slice(0, 7).reverse();
+    const maxVal = Math.max(60, ...recent.map(l => Math.max(l.focusedWorkMinutes || 0, l.socialMediaWastedMinutes || 0)));
+    const slots = recent.length ? recent : Array.from({ length: 7 }, (_, i) => ({ dateKey: `D${i + 1}`, focusedWorkMinutes: 0, socialMediaWastedMinutes: 0 }));
+    slots.forEach(item => {
+      const col = el("div", "chart-col");
+      const pair = el("div", "chart-pair");
+      const fH = Math.max(4, Math.round(((item.focusedWorkMinutes || 0) / maxVal) * 108));
+      const sH = Math.max(4, Math.round(((item.socialMediaWastedMinutes || 0) / maxVal) * 108));
+      const fBar = el("div", "chart-bar fill-teal", "");
+      fBar.style.height = `${fH}px`;
+      fBar.title = `Focus: ${item.focusedWorkMinutes || 0}m`;
+      const sBar = el("div", "chart-bar fill-crimson", "");
+      sBar.style.height = `${sH}px`;
+      sBar.title = `Social: ${item.socialMediaWastedMinutes || 0}m`;
+      pair.append(fBar, sBar);
+      const lbl = String(item.dateKey || "").slice(-5);
+      col.append(pair, el("span", "chart-day", lbl));
+      chartBox.appendChild(col);
+    });
   }
 
   const logsList = document.getElementById("dashLogsList");
@@ -1432,17 +1755,68 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  // Focus Timer Controls
-  document.getElementById("timerStartBtn").addEventListener("click", () => {
-    if (!isLinkedMode()) { showToast(t("timerLinkHint")); return; }
-    const taskIdVal = document.getElementById("timerTaskSelect").value;
-    const minutes = Math.min(180, Math.max(1, parseInt(document.getElementById("timerMinutesInput").value, 10) || 25));
-    sendLinkedCommand({ type: "FOCUS_START", taskId: taskIdVal ? Number(taskIdVal) : -1, minutes, breakMinutes: 5 });
+  // Focus Timer Controls (works on BOTH Linked phone AND standalone Browser!)
+  document.querySelectorAll(".timer-preset-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const mins = parseInt(btn.dataset.mins, 10) || 25;
+      document.getElementById("timerMinutesInput").value = String(mins);
+      document.querySelectorAll(".timer-preset-btn").forEach(b => b.classList.toggle("active", b === btn));
+      renderTimerBar();
+    });
   });
-  document.getElementById("timerPauseBtn").addEventListener("click", () => sendLinkedCommand({ type: "FOCUS_PAUSE" }));
-  document.getElementById("timerResumeBtn").addEventListener("click", () => sendLinkedCommand({ type: "FOCUS_RESUME" }));
-  document.getElementById("timerEndBtn").addEventListener("click", () => sendLinkedCommand({ type: "FOCUS_END" }));
-  document.getElementById("timerSkipBreakBtn").addEventListener("click", () => sendLinkedCommand({ type: "FOCUS_SKIP_BREAK" }));
+  document.getElementById("timerMinutesInput").addEventListener("input", () => renderTimerBar());
+
+  document.getElementById("timerStartBtn").addEventListener("click", () => {
+    const sel = document.getElementById("timerTaskSelect");
+    const taskIdVal = sel.value;
+    const taskTitle = sel.options[sel.selectedIndex]?.text || "Deep Focus Work";
+    const minutes = Math.min(180, Math.max(1, parseInt(document.getElementById("timerMinutesInput").value, 10) || 25));
+    if (isLinkedMode()) {
+      sendLinkedCommand({ type: "FOCUS_START", taskId: taskIdVal ? Number(taskIdVal) : -1, minutes, breakMinutes: 5 });
+      return;
+    }
+    stopLocalTimerInterval();
+    localTimer = {
+      isRunning: true, isPaused: false, isBreakPhase: false,
+      taskTitle, plannedSeconds: minutes * 60, remainingSeconds: minutes * 60,
+      breakRemainingSeconds: 5 * 60,
+      intervalId: setInterval(tickLocalTimer, 1000)
+    };
+    renderTimerBar();
+  });
+  document.getElementById("timerPauseBtn").addEventListener("click", () => {
+    if (isLinkedMode()) { sendLinkedCommand({ type: "FOCUS_PAUSE" }); return; }
+    localTimer.isPaused = true;
+    renderTimerBar();
+  });
+  document.getElementById("timerResumeBtn").addEventListener("click", () => {
+    if (isLinkedMode()) { sendLinkedCommand({ type: "FOCUS_RESUME" }); return; }
+    localTimer.isPaused = false;
+    renderTimerBar();
+  });
+  document.getElementById("timerEndBtn").addEventListener("click", () => {
+    if (isLinkedMode()) { sendLinkedCommand({ type: "FOCUS_END" }); return; }
+    stopLocalTimerInterval();
+    localTimer.isRunning = false; localTimer.isPaused = false; localTimer.isBreakPhase = false;
+    renderTimerBar();
+  });
+  document.getElementById("timerSkipBreakBtn").addEventListener("click", () => {
+    if (isLinkedMode()) { sendLinkedCommand({ type: "FOCUS_SKIP_BREAK" }); return; }
+    stopLocalTimerInterval();
+    localTimer.isRunning = false; localTimer.isBreakPhase = false;
+    renderTimerBar();
+  });
+
+  // Home Quick Actions
+  document.getElementById("homeQuickStartBtn")?.addEventListener("click", () => switchTab("focus"));
+  document.getElementById("homeQuickAddTaskBtn")?.addEventListener("click", () => {
+    switchTab("tasks");
+    setTimeout(() => document.getElementById("newTaskTitle")?.focus(), 120);
+  });
+  document.getElementById("homeSeeAllTasksBtn")?.addEventListener("click", () => switchTab("tasks"));
+  document.getElementById("homeSeeAllRoutineBtn")?.addEventListener("click", () => switchTab("routine"));
+
+  initThemePickers();
 
   // Forms
   document.getElementById("dashAddTaskForm").addEventListener("submit", addTaskFromForm);
@@ -1462,7 +1836,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("dashDailyLogForm").addEventListener("submit", saveDailyLogForm);
   document.getElementById("dashSettingsForm").addEventListener("submit", saveSettingsForm);
 
-  // Filters & Tabs
+  // Filters & Tabs (syncs desktop rail + mobile bottom bar!)
   document.getElementById("taskSearchInput").addEventListener("input", e => {
     taskSearch = e.target.value;
     renderTasks();
@@ -1476,13 +1850,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
   document.querySelectorAll(".dash-tabs .filter-tab").forEach(btn => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll(".dash-tabs .filter-tab").forEach(b => b.classList.remove("active"));
-      btn.classList.add("active");
-      document.querySelectorAll(".dash-panel").forEach(p => { p.hidden = true; });
-      const target = document.getElementById(`panel-${btn.dataset.tab}`);
-      if (target) target.hidden = false;
-    });
+    btn.addEventListener("click", () => switchTab(btn.dataset.tab));
   });
 
   // Restore Linked Device session from URL hash (#link=...) or sessionStorage (auto-clears on tab close!)
