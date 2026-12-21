@@ -350,5 +350,37 @@ service cloud.firestore {
                        isValidSettings(incoming(), userId);
       allow delete: if isOwner(userId) && docId == 'preferences';
     }
+
+    // Encrypted temporary Mobile -> Web pairing sessions (AES-256-GCM ciphertext only).
+    // Document ID is SHA-256 hash of the 10-char temp key; listing is forbidden.
+    match /pair_sessions/{sessionId} {
+      allow list: if false;
+      allow get: if isValidId(sessionId) &&
+                    sessionId.size() == 64 &&
+                    resource.data.expiresAtMillis > request.time.toMillis();
+      allow create: if isSignedIn() &&
+                       isValidId(sessionId) &&
+                       sessionId.size() == 64 &&
+                       incoming().keys().hasAll(['ownerUid', 'cipherText', 'iv', 'salt', 'createdAt', 'expiresAtMillis']) &&
+                       incoming().keys().hasOnly(['ownerUid', 'cipherText', 'iv', 'salt', 'createdAt', 'expiresAtMillis']) &&
+                       incoming().ownerUid is string &&
+                       incoming().ownerUid == request.auth.uid &&
+                       incoming().cipherText is string &&
+                       incoming().cipherText.size() >= 16 &&
+                       incoming().cipherText.size() <= 200000 &&
+                       incoming().iv is string &&
+                       incoming().iv.size() >= 12 &&
+                       incoming().iv.size() <= 64 &&
+                       incoming().salt is string &&
+                       incoming().salt.size() >= 12 &&
+                       incoming().salt.size() <= 64 &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       incoming().expiresAtMillis is int &&
+                       incoming().expiresAtMillis > request.time.toMillis() &&
+                       incoming().expiresAtMillis <= request.time.toMillis() + 900000;
+      allow update: if false;
+      allow delete: if isOwner(existing().ownerUid);
+    }
   }
 }

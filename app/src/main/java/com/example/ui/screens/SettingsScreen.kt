@@ -58,6 +58,7 @@ import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Psychology
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Settings
@@ -127,6 +128,7 @@ import com.example.ui.components.shareFocusMasterApp
 import com.example.ui.components.IroncladUnlockDialog
 import com.example.ui.components.StatusPill
 import com.example.ui.components.StrictGuardUnlockDialog
+import com.example.ui.components.WebPairDialog
 import com.example.ui.components.canAuthenticateWithDevice
 import com.example.ui.components.focusRankForScore
 import com.example.ui.i18n.LocalAppStrings
@@ -189,6 +191,7 @@ fun SettingsScreen(
     var showDeleteStep2 by remember { mutableStateOf(false) }
     var deleteConfirmInput by remember { mutableStateOf("") }
     var showShareDialog by remember { mutableStateOf(false) }
+    var showWebPairDialog by remember { mutableStateOf(false) }
     var isPreparingApk by remember { mutableStateOf(false) }
     var showAppTour by remember { mutableStateOf(false) }
     val hasDeviceLock = remember(context) { canAuthenticateWithDevice(context) }
@@ -371,6 +374,20 @@ fun SettingsScreen(
                                 modifier = Modifier.weight(1f)
                             )
                         }
+                        val connectPcLabel = when (settings.uiLanguage) {
+                            UiLanguage.BANGLA -> "PC / Web কানেক্ট করুন (QR ও Key)"
+                            UiLanguage.BANGLISH -> "Connect PC / Web (QR & Key)"
+                            UiLanguage.ENGLISH -> "Connect PC / Web (QR & Temp Key)"
+                        }
+                        CommandTonalButton(
+                            text = connectPcLabel,
+                            icon = Icons.Default.QrCode2,
+                            accent = palette.tealPrimary,
+                            onClick = { showWebPairDialog = true },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("account_connect_pc_btn")
+                        )
                     }
                     if (!syncMessage.isNullOrBlank()) {
                         Text(syncMessage, style = MaterialTheme.typography.labelSmall, color = palette.blueSecondary)
@@ -1595,6 +1612,16 @@ fun SettingsScreen(
                     Text("Close")
                 }
             }
+        )
+    }
+
+    if (showWebPairDialog) {
+        WebPairDialog(
+            state = state,
+            displayName = syncUserProfile?.displayName?.takeIf { it.isNotBlank() }
+                ?: settings.preferredUserName.ifBlank { "Focus User" },
+            uiLanguage = settings.uiLanguage,
+            onDismiss = { showWebPairDialog = false }
         )
     }
 

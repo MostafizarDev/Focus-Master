@@ -33,6 +33,8 @@
           <span class="lang-pill" data-lang="bn">বাংলা</span>
           <span class="lang-pill" data-lang="en">EN</span>
         </button>
+        <button type="button" class="btn btn-sm btn-secondary" id="dashRefreshPairBtn" hidden data-dash-i18n="refreshPair">↻ রিফ্রেশ</button>
+        <button type="button" class="btn btn-sm btn-secondary" id="dashDisconnectPairBtn" hidden data-dash-i18n="disconnectPair">ডিসকানেক্ট</button>
         <button type="button" class="btn btn-sm btn-secondary" id="dashSignOutBtn" hidden data-dash-i18n="signOut">সাইন আউট</button>
       </div>
     </div>
@@ -61,8 +63,48 @@
 
       <div id="dashAuthError" class="dash-error-box" hidden></div>
 
+      <div class="dash-divider">
+        <span data-dash-i18n="orDivider">অথবা</span>
+      </div>
+
+      <div class="dash-pair-box">
+        <h2 data-dash-i18n="pairTitle">QR বা Temporary Key দিয়ে PC কানেক্ট করুন</h2>
+        <p class="dash-pair-desc" data-dash-i18n="pairDesc">
+          মোবাইল অ্যাপে <strong>Settings → Cloud Sync → Connect PC</strong> থেকে পাওয়া ১০-অক্ষরের কোডটি লিখুন অথবা QR কোড স্ক্যান করুন (সুরক্ষিত AES-256 এনক্রিপ্টেড, ১০ মিনিট মেয়াদ)।
+        </p>
+
+        <form id="pairKeyForm" class="dash-pair-row">
+          <input
+            type="text"
+            id="pairKeyInput"
+            class="dash-pair-input"
+            maxlength="14"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="XXXX-XXXX-XX"
+            aria-label="Temporary Pairing Key"
+          />
+          <button type="submit" class="btn btn-primary btn-sm" id="pairConnectBtn" data-dash-i18n="pairConnectBtn">কানেক্ট</button>
+        </form>
+
+        <button type="button" class="btn btn-secondary btn-sm dash-qr-btn" id="pairScanQrBtn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+            <path d="M14 14h3v3h-3z"></path>
+            <path d="M19 14h2v2"></path>
+            <path d="M14 19h2v2"></path>
+            <path d="M19 19h2v2"></path>
+          </svg>
+          <span data-dash-i18n="scanQrBtn">ওয়েবক্যাম দিয়ে QR স্ক্যান করুন</span>
+        </button>
+
+        <div id="pairErrorBox" class="dash-error-box" hidden></div>
+      </div>
+
       <p class="dash-auth-note" data-dash-i18n="authPrivacy">
-        নিরাপত্তা: শুধুমাত্র আপনার নিজস্ব ভেরিফায়েড Google অ্যাকাউন্টের ডেটাই আপনার ব্রাউজারে দেখাবে—অন্য কেউ দেখতে পাবে না।
+        নিরাপত্তা: আপনার ডেটা শুধুমাত্র ভেরিফায়েড Google অ্যাকাউন্ট অথবা আপনার দেওয়া এনক্রিপ্টেড Temporary Key দিয়েই খোলা যাবে।
       </p>
     </section>
 
@@ -80,6 +122,7 @@
         </div>
         <div class="dash-pills-row">
           <span class="dash-pill" id="dashModePill">NORMAL</span>
+          <span class="dash-pill pill-amber" id="dashPairBadge" hidden>Paired • Read-Only</span>
           <span class="dash-pill pill-teal" id="dashSyncStatus">● Live</span>
         </div>
       </div>
@@ -125,7 +168,7 @@
 
       <!-- Tasks Panel -->
       <div class="dash-panel" id="panel-tasks">
-        <div class="dash-card">
+        <div class="dash-card" id="dashAddTaskCard">
           <h3 data-dash-i18n="addTaskTitle">নতুন টাস্ক যোগ করুন</h3>
           <form id="dashAddTaskForm" class="dash-task-form">
             <input type="text" id="newTaskTitle" maxlength="160" required placeholder="টাস্কের নাম লিখুন..." data-dash-placeholder="taskPlaceholder" />
@@ -155,6 +198,12 @@
               <button type="submit" class="btn btn-primary btn-sm" id="addTaskSubmitBtn" data-dash-i18n="addBtn">+ যোগ করুন</button>
             </div>
           </form>
+        </div>
+
+        <div id="dashReadOnlyNote" class="dash-hint-banner dash-readonly-note" hidden>
+          <span data-dash-i18n="readOnlyNote">
+            আপনি Temporary Key / QR দিয়ে <strong>Read-Only</strong> মোডে যুক্ত আছেন। টাস্ক যোগ, এডিট বা ডিলিট করতে উপরে ডিসকানেক্ট করে Google দিয়ে সাইন ইন করুন।
+          </span>
         </div>
 
         <div class="dash-subfilter-row">
@@ -191,6 +240,20 @@
       </div>
     </section>
   </main>
+
+  <!-- Webcam QR Scanner Modal -->
+  <div id="qrScannerModal" class="dash-modal" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle" hidden>
+    <div class="dash-modal-card">
+      <h3 id="qrModalTitle" data-dash-i18n="qrModalTitle">QR কোড স্ক্যান করুন</h3>
+      <p class="dash-pair-desc" data-dash-i18n="qrModalHint">মোবাইল অ্যাপে দেখানো Focus Master QR কোডটি ক্যামেরার সামনে ধরুন।</p>
+      <div class="dash-qr-frame">
+        <video id="qrVideo" playsinline autoplay muted></video>
+        <div class="dash-qr-reticle" aria-hidden="true"></div>
+      </div>
+      <p id="qrScannerStatus" class="dash-auth-note"></p>
+      <button type="button" class="btn btn-secondary btn-sm" id="qrCancelBtn" data-dash-i18n="cancel">বাতিল</button>
+    </div>
+  </div>
 
   <div class="toast" id="dashToast" role="status" aria-live="polite" hidden></div>
 
