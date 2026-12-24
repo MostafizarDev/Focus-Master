@@ -136,6 +136,10 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
             <span data-dash-i18n="tabReports">রিপোর্ট</span>
           </button>
+          <button type="button" class="dash-nav-item filter-tab" data-tab="hub">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+            <span data-dash-i18n="tabHub">পার্সোনাল</span>
+          </button>
           <button type="button" class="dash-nav-item filter-tab" data-tab="settings">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
             <span data-dash-i18n="tabSettings">সেটিংস</span>
@@ -286,6 +290,7 @@
               <button type="button" class="dash-chip timer-preset-btn active" data-mins="25">25m</button>
               <button type="button" class="dash-chip timer-preset-btn" data-mins="45">45m</button>
               <button type="button" class="dash-chip timer-preset-btn" data-mins="60">60m</button>
+              <button type="button" class="dash-chip timer-notify-chip" id="timerNotifyBtn" title="Desktop Focus Alerts">🔔 Alerts</button>
             </div>
 
             <div class="dash-timer-controls" id="dashTimerControls">
@@ -472,13 +477,111 @@
           </div>
         </div>
 
-        <!-- 7. SETTINGS PANEL -->
-        <div class="dash-panel" id="panel-settings" hidden>
-          <div class="dash-card">
-            <h3 data-dash-i18n="setTheme">কালার থিম</h3>
-            <div id="settingsThemeGallery" class="dash-theme-gallery"></div>
+        <!-- 6B. PERSONAL HUB PANEL (Wallet, Clients, Notes, Events) -->
+        <div class="dash-panel" id="panel-hub" hidden>
+          <div class="dash-toolbar-row">
+            <div class="dash-subfilter-row">
+              <button type="button" class="dash-chip active" data-hubtab="wallet" data-dash-i18n="hubWallet">ওয়ালেট</button>
+              <button type="button" class="dash-chip" data-hubtab="clients" data-dash-i18n="hubClients">ক্লায়েন্ট</button>
+              <button type="button" class="dash-chip" data-hubtab="notes" data-dash-i18n="hubNotes">নোটস</button>
+              <button type="button" class="dash-chip" data-hubtab="events" data-dash-i18n="hubEvents">ইভেন্ট</button>
+            </div>
+            <button type="button" class="btn btn-sm btn-secondary" id="hubExportBtn" data-dash-i18n="hubExport">⬇ এক্সপোর্ট</button>
           </div>
 
+          <!-- Hub: Wallet -->
+          <div id="hubPaneWallet" class="hub-pane">
+            <div class="hub-kpi-strip" id="hubWalletSummary"></div>
+            <div class="dash-card">
+              <h3 data-dash-i18n="hubAddWalletTitle">নতুন লেনদেন যোগ করুন</h3>
+              <form id="hubWalletForm" class="dash-task-form">
+                <div class="dash-form-row">
+                  <select id="hubFinType" aria-label="Entry type">
+                    <option value="EXPENSE">Expense</option>
+                    <option value="INCOME">Income</option>
+                    <option value="DUE_TO_PAY">To Pay</option>
+                    <option value="DUE_TO_RECEIVE">To Receive</option>
+                  </select>
+                  <input type="number" id="hubFinAmount" step="0.01" min="0.01" required placeholder="Amount" />
+                  <input type="text" id="hubFinCategory" placeholder="Category (e.g. Food, Salary)" maxlength="40" />
+                  <input type="text" id="hubFinPerson" placeholder="Person (optional)" maxlength="60" />
+                  <input type="text" id="hubFinNote" placeholder="Note (optional)" maxlength="120" />
+                  <input type="date" id="hubFinDate" aria-label="Date" />
+                  <button type="submit" class="btn btn-primary btn-sm" data-dash-i18n="addBtn">+ যোগ করুন</button>
+                </div>
+              </form>
+            </div>
+            <div id="hubWalletList" class="dash-list"></div>
+          </div>
+
+          <!-- Hub: Clients -->
+          <div id="hubPaneClients" class="hub-pane" hidden>
+            <div class="hub-filter-strip" id="hubClientFilters">
+              <button type="button" class="hub-stat-btn active" data-cfilter="all" id="hubClientStatAll"></button>
+              <button type="button" class="hub-stat-btn" data-cfilter="due" id="hubClientStatDue"></button>
+              <button type="button" class="hub-stat-btn" data-cfilter="paid" id="hubClientStatPaid"></button>
+            </div>
+            <div class="dash-card">
+              <h3 data-dash-i18n="hubAddClientTitle">নতুন ক্লায়েন্ট যোগ করুন</h3>
+              <form id="hubClientForm" class="dash-task-form">
+                <div class="dash-form-row">
+                  <input type="text" id="hubClName" required placeholder="Client name" maxlength="80" />
+                  <input type="text" id="hubClCountry" placeholder="Country (US, UK, BD...)" maxlength="30" />
+                  <input type="text" id="hubClContact" placeholder="Contact" maxlength="80" />
+                  <select id="hubClCurrency" aria-label="Currency">
+                    <option value="USD">USD ($)</option>
+                    <option value="EUR">EUR (€)</option>
+                    <option value="GBP">GBP (£)</option>
+                    <option value="CAD">CAD (CA$)</option>
+                    <option value="BDT">BDT (৳)</option>
+                  </select>
+                  <input type="number" id="hubClBill" step="0.01" min="0" placeholder="Total bill" />
+                  <label class="dash-check-label">
+                    <input type="checkbox" id="hubClPaid" />
+                    <span>Paid</span>
+                  </label>
+                  <button type="submit" class="btn btn-primary btn-sm" data-dash-i18n="addBtn">+ যোগ করুন</button>
+                </div>
+              </form>
+            </div>
+            <div id="hubClientList" class="dash-list"></div>
+          </div>
+
+          <!-- Hub: Notes -->
+          <div id="hubPaneNotes" class="hub-pane" hidden>
+            <div class="dash-card">
+              <h3 data-dash-i18n="hubAddNoteTitle">নতুন নোট লিখুন</h3>
+              <form id="hubNoteForm" class="dash-task-form">
+                <input type="text" id="hubNoteTitle" required placeholder="Note title..." maxlength="120" />
+                <textarea id="hubNoteContent" rows="3" placeholder="Write your note..." maxlength="4000"></textarea>
+                <div class="dash-form-row">
+                  <button type="submit" class="btn btn-primary btn-sm" data-dash-i18n="addBtn">+ যোগ করুন</button>
+                </div>
+              </form>
+            </div>
+            <input type="search" id="hubNoteSearch" class="dash-search-input hub-note-search" placeholder="Search notes..." />
+            <div id="hubNoteList" class="dash-list"></div>
+          </div>
+
+          <!-- Hub: Events -->
+          <div id="hubPaneEvents" class="hub-pane" hidden>
+            <div class="dash-card">
+              <h3 data-dash-i18n="hubAddEventTitle">নতুন ইভেন্ট যোগ করুন</h3>
+              <form id="hubEventForm" class="dash-task-form">
+                <div class="dash-form-row">
+                  <input type="text" id="hubEvTitle" required placeholder="Event title..." maxlength="120" />
+                  <input type="datetime-local" id="hubEvDateTime" required />
+                  <input type="text" id="hubEvNote" placeholder="Note (optional)" maxlength="300" />
+                  <button type="submit" class="btn btn-primary btn-sm" data-dash-i18n="addBtn">+ যোগ করুন</button>
+                </div>
+              </form>
+            </div>
+            <div id="hubEventList" class="dash-list"></div>
+          </div>
+        </div>
+
+        <!-- 7. SETTINGS PANEL -->
+        <div class="dash-panel" id="panel-settings" hidden>
           <div class="dash-card">
             <h3 data-dash-i18n="settingsControlTitle">রিমোট অ্যাপ সেটিংস (মোবাইলে সাথে সাথে আপডেট হবে)</h3>
             <form id="dashSettingsForm" class="dash-settings-grid">
@@ -586,6 +689,10 @@
         <button type="button" class="dash-bnav-item filter-tab" data-tab="reports">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7"/></svg>
           <span data-dash-i18n="tabReports">রিপোর্ট</span>
+        </button>
+        <button type="button" class="dash-bnav-item filter-tab" data-tab="hub">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span data-dash-i18n="tabHub">পার্সোনাল</span>
         </button>
         <button type="button" class="dash-bnav-item filter-tab" data-tab="settings">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg>

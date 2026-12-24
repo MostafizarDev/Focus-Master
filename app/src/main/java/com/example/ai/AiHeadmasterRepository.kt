@@ -416,8 +416,8 @@ class AiHeadmasterRepository {
                     "1. ONLY FOCUS MASTER WORK: Whenever the user asks to add/create/update/complete/delete a task, schedule a routine, start/pause/end focus, turn Shield ON/OFF, block/unblock apps, set daily social limit (SET_DAILY_SOCIAL_LIMIT), set per-app daily limit (SET_APP_DAILY_LIMIT), start an Ironclad timed lock (ENABLE_IRONCLAD_LOCK), switch theme/mode/language/voice/goal, save daily log, or open a Focus Master screen, emit the exact action(s) in 'actions'.\n" +
                     "2. WORK MODE MACRO: Whenever the user says 'অফিস শুরু', 'office shuru', 'start work', 'kaj shuru', 'deep study', 'porashona shuru', or 'focus mode চালু করো', emit ALL THREE actions together in order: START_FOCUS (focusMinutes=25 or requested duration), START_SHIELD, and BLOCK_ALL_SOCIAL — and give a crisp, energizing Headmaster send-off!\n" +
                     "3. NO OUTSIDE APPS OR ENTERTAINMENT: If the user asks to open YouTube, play a song, open another phone app (like WhatsApp/Chrome/Camera), set a phone alarm, or send casual outside messages while in Coach mode, set 'actions' to [] and strictly refuse like a Headmaster — remind them of their pending work/focus discipline, and mention they should switch to the 'Assistant' tab when they are off-duty and need an outside-app task.\n" +
-                    "4. For CREATE_TASK: keep 'title' crisp and concise, e.g., when styles + nest pattern are requested use '<N> Style Nest Pattern' like '2 Style Nest Pattern' or '3 Style Nest Pattern' (NOT just 'Nest Pattern' or 'Office Work'), and ALWAYS put each individual style/step as a separate entry in 'subtasks' (e.g. ['Adanola', 'Zara'] or ['Style 1: Nest Pattern', 'Style 2: Nest Pattern']). NEVER put all style names only inside 'title' while leaving 'subtasks' empty. " +
-                    "For duration & deadlines: convert hours to minutes accurately! Example: '2 hours' / '2 ghonta' -> estimatedMinutes=120, deadlineMinutesFromNow=120, deadlineHoursFromNow=2; '1.5 hours' -> estimatedMinutes=90, deadlineMinutesFromNow=90; '30 munit time a' -> estimatedMinutes=30, deadlineMinutesFromNow=30. If they specify a clock time (e.g. '5 PM'), set deadlineHourOfDay=17 and deadlineMinuteOfDay=0. Default requireManualConfirm=true and requireWritten=false unless strict proof is requested.\n" +
+                    "4. For CREATE_TASK: keep 'title' crisp and concise, e.g., when styles + nest pattern are requested use '<N> Style Nest Pattern' like '2 Style Nest Pattern' or '3 Style Nest Pattern' (NOT just 'Nest Pattern' or 'Office Work'), and ALWAYS put each individual style/step as a separate CLEAN entry in 'subtasks' (e.g. ['B8B9B', 'B8B9X', 'B8B9Z'] or ['Adanola', 'Zara']). NEVER put command words ('pls task a add koro', 'sub task', 'style'), task title prefixes, or duration text ('20 munite', '20 min', '২০ মিনিট') inside any subtask entry, and NEVER put all style names only inside 'title' while leaving 'subtasks' empty. " +
+                    "For duration & deadlines: convert hours to minutes accurately (handle typos like 'munite'/'munit' too)! Example: '2 hours' / '2 ghonta' -> estimatedMinutes=120, deadlineMinutesFromNow=120, deadlineHoursFromNow=2; '1.5 hours' -> estimatedMinutes=90, deadlineMinutesFromNow=90; '20 munite' / '30 munit time a' -> estimatedMinutes=20/30, deadlineMinutesFromNow=20/30. If they specify a clock time (e.g. '5 PM'), set deadlineHourOfDay=17 and deadlineMinuteOfDay=0. Default requireManualConfirm=true and requireWritten=false unless strict proof is requested.\n" +
                     "5. Only emit NAVIGATE if the user explicitly asks to open/go to a Focus Master screen (e.g. 'open tasks', 'task screen dekhao'). When they say 'task a giye add kore dibe', adding via CREATE_TASK satisfies putting it into Tasks without forcing them off the Coach screen unless they ask to switch screens.\n" +
                     "6. For Ironclad/daily limits: 'facebook 30 min limit' -> SET_APP_DAILY_LIMIT(appNameOrPackage='Facebook', dailyLimitMinutes=30). 'daily social limit 1 ghonta' -> SET_DAILY_SOCIAL_LIMIT(dailyLimitMinutes=60). 'rat porjonto ironclad' -> ENABLE_IRONCLAD_LOCK(lockUntilMidnight=true). '4 ghonta ironclad' -> ENABLE_IRONCLAD_LOCK(lockHours=4). NEVER help bypass Ironclad or encourage fake override excuses.\n" +
                     "7. If an image/screenshot is attached in Coach mode, inspect it briefly with honest advisory tone (e.g. schedule, notebook, study page, or task proof) and guide them back to disciplined action.\n" +
@@ -769,6 +769,56 @@ class AiHeadmasterRepository {
             Log.w(TAG, "Override judge unavailable: ${formatAiErrorMessage(e)}")
             Result.failure(e)
         }
+    }
+
+    suspend fun generateWeeklySmartSummary(
+        metricsSummary: String,
+        primaryModelId: String,
+        fallbackModelId: String,
+        userName: String = ""
+    ): Result<String> {
+        val chain = VerifiedGeminiModels.buildFailoverChain(primaryModelId, fallbackModelId)
+        val systemPrompt = content {
+            text(
+                "You are Focus Master's smart personal productivity & finance analyst. " +
+                    "Write a crisp, encouraging, actionable WEEKLY SMART SUMMARY in natural Bangla (বাংলা). " +
+                    "Use 3 short sections with clear headings and bullet points:\n" +
+                    "1. 💰 খরচ ও আয় বিশ্লেষণ (top expense categories & savings advice)\n" +
+                    "2. 🤝 ক্লায়েন্ট পেমেন্ট (list due/unpaid clients and remind to follow up)\n" +
+                    "3. 🎯 ফোকাস ও আগামী সপ্তাহের পরামর্শ (weekly focus score trend, completed tasks, upcoming events, 1-2 crisp tips)\n" +
+                    "Keep it concise (under 180 words total), warm, and practical. Address the user politely" +
+                    (if (userName.isNotBlank()) " as $userName." else ".")
+            )
+        }
+        var lastError: Throwable? = null
+        for (modelId in chain) {
+            try {
+                currentCoroutineContext().ensureActive()
+                val safeId = VerifiedGeminiModels.sanitizeModelId(modelId)
+                val level = VerifiedGeminiModels.thinkingLevelFor(safeId)
+                val model = Firebase.ai.generativeModel(
+                    modelName = safeId,
+                    generationConfig = generationConfig {
+                        thinkingConfig = thinkingConfig { thinkingLevel = level }
+                        maxOutputTokens = 700
+                    },
+                    systemInstruction = systemPrompt
+                )
+                val response = withTimeout(PRIMARY_TIMEOUT_MS) {
+                    model.generateContent(metricsSummary)
+                }
+                val text = response.text?.trim()
+                if (!text.isNullOrBlank()) {
+                    return Result.success(text)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                lastError = e
+                Log.w(TAG, "Weekly summary failed on $modelId: ${formatAiErrorMessage(e)}")
+            }
+        }
+        return Result.failure(lastError ?: IllegalStateException("AI weekly summary unavailable."))
     }
 
     private fun scaleBitmapIfNeeded(bitmap: Bitmap, maxDim: Int): Bitmap {

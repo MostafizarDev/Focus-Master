@@ -351,6 +351,27 @@ service cloud.firestore {
       allow delete: if isOwner(userId) && docId == 'preferences';
     }
 
+    function isValidPersonalHubSnapshot(data, userId) {
+      return data.keys().hasAll(['userId', 'hubJson', 'updatedAtMillis', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['userId', 'hubJson', 'updatedAtMillis', 'createdAt', 'updatedAt']) &&
+             data.userId is string && data.userId == userId &&
+             data.hubJson is string && data.hubJson.size() >= 2 && data.hubJson.size() <= 400000 &&
+             data.updatedAtMillis is int && data.updatedAtMillis >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/personal_hub/{docId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && docId == 'snapshot';
+      allow create: if isOwner(userId) && docId == 'snapshot' && isValidPersonalHubSnapshot(incoming(), userId);
+      allow update: if isOwner(userId) && docId == 'snapshot' &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidPersonalHubSnapshot(incoming(), userId);
+      allow delete: if isOwner(userId) && docId == 'snapshot';
+    }
+
     // Encrypted temporary Mobile -> Web pairing sessions (legacy one-time snapshot)
     match /pair_sessions/{sessionId} {
       allow list: if false;

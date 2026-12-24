@@ -11,4 +11,5 @@
     <string name="action_return_to_task">Return to Assigned Task</string>
     <string name="action_emergency_override">Emergency Override</string>
     <string name="philosophy_banner">RESPONSIBILITY FIRST, ENTERTAINMENT LATER</string>
+    <string name="widget_focus_master_desc">Next task, event countdown, and quick Focus or Expense buttons.</string>
 </resources>

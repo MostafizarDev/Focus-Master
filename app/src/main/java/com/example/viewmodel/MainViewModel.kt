@@ -33,6 +33,14 @@ import com.example.coach.GeminiVoiceSynthesizer
 import com.example.coach.HeadmasterTtsManager
 import com.example.coach.OfflineHeadmasterBank
 import com.example.coach.TtsStatus
+import com.example.data.hub.FinanceType
+import com.example.data.hub.PersonalHubState
+import com.example.data.hub.PersonalHubStore
+import com.example.data.hub.PersonalNote
+import com.example.data.hub.formatClientMoney
+import com.example.data.hub.formatMoneyAmount
+import com.example.data.hub.resolveFinanceCategoryLabel
+import com.example.widget.FocusMasterWidgetProvider
 import com.example.data.local.AppUsageRecordEntity
 import com.example.data.local.BlockedAppEntity
 import com.example.data.local.CoachMessageEntity
@@ -67,6 +75,7 @@ import com.example.model.TaskCategory
 import com.example.model.TaskPriority
 import com.example.model.TaskStatus
 import com.example.model.VoiceProfile
+import com.example.reminders.EventAlarmScheduler
 import com.example.reminders.ReminderScheduler
 import com.example.reminders.RoutineAlarmScheduler
 import com.example.reminders.SmartReminderWorker
@@ -84,6 +93,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -169,6 +179,13 @@ class MainViewModel(
 
     private val _installedApps = MutableStateFlow<List<InstalledLauncherApp>>(emptyList())
     val installedApps: StateFlow<List<InstalledLauncherApp>> = _installedApps.asStateFlow()
+
+    val personalHubStore = PersonalHubStore(appContext)
+    val personalHubState: StateFlow<PersonalHubState> = personalHubStore.state
+    private val hubSyncPrefs = appContext.getSharedPreferences("focus_master_hub_sync", Context.MODE_PRIVATE)
+    private var hubPushJob: Job? = null
+    private var hubListenJob: Job? = null
+    private var suppressNextRemoteApply = false
 
     private val _enforcementHealth = MutableStateFlow<EnforcementHealthReport?>(null)
     private val _deviceOwnerEligibility = MutableStateFlow(DeviceOwnerController.checkEligibility(appContext))
@@ -421,6 +438,7 @@ class MainViewModel(
     init {
         refreshSystemState()
         startLinkedPcSyncLoop()
+        startPersonalHubCloudSync()
     }
 
     fun clearToast() {
@@ -463,6 +481,7 @@ class MainViewModel(
                 db.dailyLogAndScheduleDao().getScheduleBlocksOnce()
             }
             RoutineAlarmScheduler.rescheduleAll(appContext, blocks)
+            EventAlarmScheduler.rescheduleAll(appContext, personalHubStore.state.value.events)
 
             refreshTodayUsage()
             checkMorningBriefingIfDue()
@@ -629,7 +648,7 @@ class MainViewModel(
                 }
                 if (toAdd.isNotEmpty()) db.taskDao().insertSubtasks(toAdd)
             }
-            _toastMessage.value = if (existing == null) "Task created." else "Task updated."
+            FocusMasterWidgetProvider.refreshAll(appContext)
         }
     }
 
@@ -691,12 +710,14 @@ class MainViewModel(
                     SmartReminderWorker.cancelTaskNotification(appContext, task.id)
                     val endedFocus = endFocusIfLinkedToTask(task)
                     val bonus = rewardEngine.evaluateAndGrantMandatoryDailyBonus(uiState.value.settings)
-                    _toastMessage.value = when {
-                        bonus > 0 && endedFocus -> "Task completed! Focus finished & +${bonus}m bonus earned."
-                        bonus > 0 -> "Task completed! +${bonus}m mandatory completion bonus earned."
-                        endedFocus -> "Task completed — Focus session finished!"
-                        else -> "Task marked completed."
+                    if (bonus > 0 && endedFocus) {
+                        _toastMessage.value = "Task completed! Focus finished & +${bonus}m bonus earned."
+                    } else if (bonus > 0) {
+                        _toastMessage.value = "Task completed! +${bonus}m mandatory completion bonus earned."
+                    } else if (endedFocus) {
+                        _toastMessage.value = "Task completed — Focus session finished!"
                     }
+                    FocusMasterWidgetProvider.refreshAll(appContext)
                 }
                 is TaskCompletionCheck.MissingRequirements -> {
                     _pendingProofTask.value = task
@@ -1171,6 +1192,25 @@ class MainViewModel(
                 )
             )
 
+            // Instant deterministic fast-path for Telegram-style /commands (works online & offline!)
+            if (!isAssistant && imageUri == null && clean.startsWith("/")) {
+                val parsedSlash = com.example.ai.parseDirectSlashCommand(clean, state.tasks)
+                if (parsedSlash != null) {
+                    val quickReply = handleDirectSlashCommand(parsedSlash, settings)
+                    db.coachMessageDao().insertMessage(
+                        CoachMessageEntity(
+                            isUser = false,
+                            text = quickReply,
+                            createdAtMillis = System.currentTimeMillis(),
+                            personaMode = activePersonaName
+                        )
+                    )
+                    _coachUiState.value = CoachUiState.Success(quickReply)
+                    if (speakReply) speakWithBestVoice(quickReply, settings, forceBypassCooldown = true)
+                    return@launch
+                }
+            }
+
             val userName = resolveActiveUserName(settings)
             if (settings.offlineCoachOnly) {
                 val reply = if (isAssistant) {
@@ -1427,6 +1467,291 @@ class MainViewModel(
             CoachLanguage.BILINGUAL -> "Sorry ${if (name.isNotEmpty()) "$name, " else ""}Assistant mode use korte internet connection ar Online toggle ON thakte hobe. Ektu por abar bolun."
             CoachLanguage.ENGLISH -> "Sorry ${prefix}Assistant mode needs an internet connection and Online mode turned on. Please try again."
         }
+    }
+
+    private suspend fun handleDirectSlashCommand(
+        cmd: com.example.ai.ParsedSlashCommand,
+        settings: UserSettings
+    ): String {
+        val now = System.currentTimeMillis()
+        return when (cmd) {
+            is com.example.ai.ParsedSlashCommand.CreateTask -> {
+                val action = CoachActionCommand(
+                    type = CoachActionType.CREATE_TASK,
+                    title = cmd.title,
+                    estimatedMinutes = cmd.estimatedMinutes,
+                    subtasks = cmd.subtasks
+                )
+                val executed = executeCoachActions(
+                    actions = listOf(action),
+                    userMessage = "",
+                    confirmed = true,
+                    personaMode = CoachPersonaMode.COACH
+                )
+                val summary = executed.firstOrNull()?.summary ?: "Task Added: ${cmd.title}"
+                val subList = if (cmd.subtasks.isNotEmpty()) "\nSubtasks: ${cmd.subtasks.joinToString(", ")}" else ""
+                "✅ $summary$subList"
+            }
+            is com.example.ai.ParsedSlashCommand.AddSubtasks -> {
+                val existingSubs = db.taskDao().getSubtasksForTaskOnce(cmd.task.id)
+                val existingLower = existingSubs.map { it.title.trim().lowercase() }.toHashSet()
+                var nextOrder = (existingSubs.maxOfOrNull { it.sortOrder } ?: -1) + 1
+                val added = mutableListOf<String>()
+                cmd.subtasks.forEach { title ->
+                    if (existingLower.add(title.lowercase())) {
+                        db.taskDao().insertSubtask(
+                            SubtaskEntity(taskId = cmd.task.id, title = title, sortOrder = nextOrder++)
+                        )
+                        added.add(title)
+                    }
+                }
+                if (added.isNotEmpty()) {
+                    "✅ Added ${added.size} subtask(s) to **${cmd.task.title}**: ${added.joinToString(", ")}"
+                } else {
+                    "Those subtasks already exist under **${cmd.task.title}**."
+                }
+            }
+            is com.example.ai.ParsedSlashCommand.CompleteTask -> {
+                db.taskDao().updateTask(
+                    cmd.task.copy(
+                        status = TaskStatus.COMPLETED.name,
+                        completedAtMillis = now,
+                        updatedAtMillis = now
+                    )
+                )
+                SmartReminderWorker.cancelTaskNotification(appContext, cmd.task.id)
+                endFocusIfLinkedToTask(cmd.task)
+                rewardEngine.evaluateAndGrantMandatoryDailyBonus(settings)
+                "✅ Marked **${cmd.task.title}** as completed."
+            }
+            is com.example.ai.ParsedSlashCommand.StartFocus -> {
+                val executed = executeCoachActions(
+                    actions = listOf(
+                        CoachActionCommand(type = CoachActionType.START_FOCUS, focusMinutes = cmd.minutes)
+                    ),
+                    confirmed = true,
+                    personaMode = CoachPersonaMode.COACH
+                )
+                executed.firstOrNull()?.summary?.let { "▶ $it" } ?: "▶ Started ${cmd.minutes}m focus session."
+            }
+            is com.example.ai.ParsedSlashCommand.BlockOrLimitApp -> {
+                val action = if (cmd.dailyLimitMinutes != null) {
+                    CoachActionCommand(
+                        type = CoachActionType.SET_APP_DAILY_LIMIT,
+                        appNameOrPackage = cmd.appName,
+                        dailyLimitMinutes = cmd.dailyLimitMinutes
+                    )
+                } else {
+                    CoachActionCommand(
+                        type = CoachActionType.BLOCK_APP,
+                        appNameOrPackage = cmd.appName
+                    )
+                }
+                val executed = executeCoachActions(
+                    actions = listOf(action),
+                    confirmed = true,
+                    personaMode = CoachPersonaMode.COACH
+                )
+                executed.firstOrNull()?.summary?.let { "🛡 $it" } ?: "🛡 Updated blocker rule for ${cmd.appName}."
+            }
+            is com.example.ai.ParsedSlashCommand.AddExpense -> {
+                personalHubStore.addFinanceEntry(
+                    type = FinanceType.EXPENSE,
+                    amount = cmd.amount,
+                    categoryKey = cmd.categoryKey,
+                    note = cmd.note,
+                    personName = ""
+                )
+                schedulePersonalHubCloudPush()
+                FocusMasterWidgetProvider.refreshAll(appContext)
+                val isBn = settings.coachLanguage != CoachLanguage.ENGLISH
+                val catLabel = resolveFinanceCategoryLabel(cmd.categoryKey, isBn)
+                val noteSuffix = if (cmd.note.isNotBlank()) " — ${cmd.note}" else ""
+                if (isBn) {
+                    "💸 খরচ যোগ হয়েছে: **${formatMoneyAmount(cmd.amount)}** ($catLabel)$noteSuffix"
+                } else {
+                    "💸 Expense added: **${formatMoneyAmount(cmd.amount)}** ($catLabel)$noteSuffix"
+                }
+            }
+            is com.example.ai.ParsedSlashCommand.AddIncome -> {
+                personalHubStore.addFinanceEntry(
+                    type = FinanceType.INCOME,
+                    amount = cmd.amount,
+                    categoryKey = cmd.categoryKey,
+                    note = cmd.note,
+                    personName = ""
+                )
+                schedulePersonalHubCloudPush()
+                FocusMasterWidgetProvider.refreshAll(appContext)
+                val isBn = settings.coachLanguage != CoachLanguage.ENGLISH
+                val catLabel = resolveFinanceCategoryLabel(cmd.categoryKey, isBn)
+                val noteSuffix = if (cmd.note.isNotBlank()) " — ${cmd.note}" else ""
+                if (isBn) {
+                    "💰 আয় যোগ হয়েছে: **${formatMoneyAmount(cmd.amount)}** ($catLabel)$noteSuffix"
+                } else {
+                    "💰 Income added: **${formatMoneyAmount(cmd.amount)}** ($catLabel)$noteSuffix"
+                }
+            }
+            is com.example.ai.ParsedSlashCommand.AddNote -> {
+                personalHubStore.saveNote(
+                    existingId = null,
+                    title = cmd.title,
+                    content = cmd.content,
+                    tag = "Quick"
+                )
+                schedulePersonalHubCloudPush()
+                val isBn = settings.coachLanguage != CoachLanguage.ENGLISH
+                if (isBn) {
+                    "📝 নোট সেভ হয়েছে: **${cmd.title}**"
+                } else {
+                    "📝 Note saved: **${cmd.title}**"
+                }
+            }
+            is com.example.ai.ParsedSlashCommand.AddEvent -> {
+                personalHubStore.saveEvent(
+                    existingId = null,
+                    title = cmd.title,
+                    dateMillis = cmd.dateMillis,
+                    category = "Reminder",
+                    note = cmd.note
+                )
+                EventAlarmScheduler.rescheduleAll(appContext, personalHubStore.state.value.events)
+                schedulePersonalHubCloudPush()
+                FocusMasterWidgetProvider.refreshAll(appContext)
+                val formattedWhen = java.text.SimpleDateFormat("dd MMM, hh:mm a", java.util.Locale.US)
+                    .format(java.util.Date(cmd.dateMillis))
+                val isBn = settings.coachLanguage != CoachLanguage.ENGLISH
+                if (isBn) {
+                    "📅 ইভেন্ট সেভ হয়েছে: **${cmd.title}** ($formattedWhen) — ১ দিন, ১ ঘণ্টা ও ঠিক সময়ে রিমাইন্ডার চালু।"
+                } else {
+                    "📅 Event saved: **${cmd.title}** ($formattedWhen) — 1 day, 1 hour & exact-time reminders active."
+                }
+            }
+            is com.example.ai.ParsedSlashCommand.WeeklySmartSummary -> {
+                _coachUiState.value = CoachUiState.Loading
+                generateWeeklySmartSummaryReply(settings)
+            }
+        }
+    }
+
+    private suspend fun generateWeeklySmartSummaryReply(settings: UserSettings): String {
+        val now = System.currentTimeMillis()
+        val weekStart = now - 7L * 86_400_000L
+        val hub = personalHubStore.state.value
+
+        val weekFinance = hub.financeEntries.filter { it.dateMillis >= weekStart }
+        val weekIncome = weekFinance.filter { it.type == FinanceType.INCOME }.sumOf { it.amount }
+        val weekExpense = weekFinance.filter { it.type == FinanceType.EXPENSE }.sumOf { it.amount }
+        val topExpenseCats = weekFinance
+            .filter { it.type == FinanceType.EXPENSE }
+            .groupBy { it.categoryKey }
+            .mapValues { (_, list) -> list.sumOf { it.amount } }
+            .entries
+            .sortedByDescending { it.value }
+            .take(5)
+
+        val dueClients = hub.clients.filter { it.dueAmount > 0.0 }
+        val upcomingEvents = hub.events
+            .filter { it.dateMillis in now..(now + 7L * 86_400_000L) }
+            .sortedBy { it.dateMillis }
+            .take(5)
+
+        val allTasks = runCatching { db.taskDao().getAllTasksOnce() }.getOrDefault(emptyList())
+        val completedThisWeek = allTasks.count {
+            it.status == TaskStatus.COMPLETED.name && (it.completedAtMillis ?: 0L) >= weekStart
+        }
+        val pendingTasks = allTasks.count { it.status != TaskStatus.COMPLETED.name }
+
+        val weekLogs = runCatching { db.dailyLogAndScheduleDao().getAllDailyLogsOnce() }
+            .getOrDefault(emptyList())
+            .sortedByDescending { it.dateKey }
+            .take(7)
+        val avgFocusScore = if (weekLogs.isNotEmpty()) {
+            weekLogs.map { it.focusScoreSnapshot }.average().toInt()
+        } else {
+            uiState.value.focusScore.totalScore
+        }
+        val weekFocusMins = weekLogs.sumOf { it.focusedWorkMinutes }
+        val dateFmt = java.text.SimpleDateFormat("dd MMM, hh:mm a", java.util.Locale.US)
+
+        val metricsSummary = buildString {
+            appendLine("=== LAST 7 DAYS METRICS ===")
+            appendLine("Wallet Income (7d): ${formatMoneyAmount(weekIncome)}")
+            appendLine("Wallet Expense (7d): ${formatMoneyAmount(weekExpense)}")
+            appendLine("Wallet Net Balance (7d): ${formatMoneyAmount(weekIncome - weekExpense)}")
+            if (topExpenseCats.isEmpty()) {
+                appendLine("Top Expense Categories: None recorded")
+            } else {
+                appendLine(
+                    "Top Expense Categories: " + topExpenseCats.joinToString(", ") {
+                        "${resolveFinanceCategoryLabel(it.key, false)}=${formatMoneyAmount(it.value)}"
+                    }
+                )
+            }
+            if (dueClients.isEmpty()) {
+                appendLine("Unpaid/Due Clients: None (all paid!)")
+            } else {
+                appendLine(
+                    "Unpaid/Due Clients (${dueClients.size}): " + dueClients.joinToString("; ") {
+                        "${it.name} (due ${formatClientMoney(it.dueAmount, it.currency)})"
+                    }
+                )
+            }
+            appendLine("Focus Score (avg 7d): $avgFocusScore/100 (Today: ${uiState.value.focusScore.totalScore}/100)")
+            appendLine("Focused Work (7d): ${weekFocusMins}m")
+            appendLine("Tasks Completed (7d): $completedThisWeek, Pending Tasks: $pendingTasks")
+            if (upcomingEvents.isEmpty()) {
+                appendLine("Upcoming Events (next 7d): None")
+            } else {
+                appendLine(
+                    "Upcoming Events (next 7d): " + upcomingEvents.joinToString("; ") {
+                        "${it.title} at ${dateFmt.format(java.util.Date(it.dateMillis))}"
+                    }
+                )
+            }
+        }
+
+        if (!settings.offlineCoachOnly) {
+            val aiResult = aiRepo.generateWeeklySmartSummary(
+                metricsSummary = metricsSummary,
+                primaryModelId = settings.primaryGeminiModel,
+                fallbackModelId = settings.fallbackGeminiModel,
+                userName = resolveActiveUserName(settings)
+            )
+            aiResult.getOrNull()?.takeIf { it.isNotBlank() }?.let { return it }
+        }
+
+        return buildString {
+            appendLine("📊 **সাপ্তাহিক স্মার্ট সারাংশ (গত ৭ দিন)**")
+            appendLine()
+            appendLine("**💰 খরচ ও আয় বিশ্লেষণ**")
+            appendLine("• মোট আয়: ${formatMoneyAmount(weekIncome)} | মোট খরচ: ${formatMoneyAmount(weekExpense)}")
+            if (topExpenseCats.isNotEmpty()) {
+                val topLine = topExpenseCats.take(3).joinToString(", ") {
+                    "${resolveFinanceCategoryLabel(it.key, true)} (${formatMoneyAmount(it.value)})"
+                }
+                appendLine("• সর্বোচ্চ খরচ: $topLine")
+            } else {
+                appendLine("• গত ৭ দিনে কোনো খরচের এন্ট্রি নেই।")
+            }
+            appendLine()
+            appendLine("**🤝 ক্লায়েন্ট পেমেন্ট**")
+            if (dueClients.isEmpty()) {
+                appendLine("• সব ক্লায়েন্টের পেমেন্ট ক্লিয়ার আছে!")
+            } else {
+                dueClients.take(5).forEach { c ->
+                    appendLine("• ${c.name}: বাকি ${formatClientMoney(c.dueAmount, c.currency)}")
+                }
+            }
+            appendLine()
+            appendLine("**🎯 ফোকাস ও টাস্ক**")
+            appendLine("• গড় ফোকাস স্কোর: $avgFocusScore/100 (আজ: ${uiState.value.focusScore.totalScore}/100)")
+            appendLine("• সম্পন্ন টাস্ক: $completedThisWeek টি | বাকি টাস্ক: $pendingTasks টি")
+            if (upcomingEvents.isNotEmpty()) {
+                val ev = upcomingEvents.first()
+                appendLine("• পরবর্তী ইভেন্ট: ${ev.title} (${dateFmt.format(java.util.Date(ev.dateMillis))})")
+            }
+        }.trim()
     }
 
     private suspend fun executeCoachActions(
@@ -2524,12 +2849,15 @@ class MainViewModel(
             _syncMessage.value = "Backing up your data to cloud..."
             try {
                 val settings = settingsStore.settingsFlow.first()
-                cloudSync.backupLocalDataToCloud(db, settings).fold(
+                val hubJson = personalHubStore.exportJson()
+                cloudSync.backupLocalDataToCloud(db, settings, personalHubJson = hubJson).fold(
                     onSuccess = { summary ->
                         val uid = cloudSync.currentUser()?.uid.orEmpty()
+                        val now = System.currentTimeMillis()
+                        hubSyncPrefs.edit().putLong("hub_updated_at", now).apply()
                         settingsStore.update {
                             it.copy(
-                                lastCloudSyncAtMillis = System.currentTimeMillis(),
+                                lastCloudSyncAtMillis = now,
                                 lastSyncedOwnerUid = uid.ifBlank { it.lastSyncedOwnerUid }
                             )
                         }
@@ -2551,11 +2879,14 @@ class MainViewModel(
             _isSyncing.value = true
             _syncMessage.value = "Restoring your data from cloud..."
             try {
-                cloudSync.restoreAllFromCloud(db, settingsStore).fold(
+                cloudSync.restoreAllFromCloud(db, settingsStore, personalHubStore).fold(
                     onSuccess = { summary ->
                         val blocks = db.dailyLogAndScheduleDao().getScheduleBlocksOnce()
                         RoutineAlarmScheduler.rescheduleAll(appContext, blocks)
-                        settingsStore.update { it.copy(lastCloudSyncAtMillis = System.currentTimeMillis()) }
+                        EventAlarmScheduler.rescheduleAll(appContext, personalHubStore.state.value.events)
+                        val now = System.currentTimeMillis()
+                        hubSyncPrefs.edit().putLong("hub_updated_at", now).apply()
+                        settingsStore.update { it.copy(lastCloudSyncAtMillis = now) }
                         _syncMessage.value = summary.formatSummary("Restored")
                     },
                     onFailure = { e ->
@@ -2607,7 +2938,7 @@ class MainViewModel(
 
     suspend fun exportBackupFileUri(): Result<Uri> = runCatching {
         val settings = settingsStore.settingsFlow.first()
-        val json = BackupJsonCodec.exportToJson(db, settings)
+        val json = BackupJsonCodec.exportToJson(db, settings, personalHubJson = personalHubStore.exportJson())
         BackupJsonCodec.writeBackupToCacheFile(appContext, json)
     }
 
@@ -2617,6 +2948,11 @@ class MainViewModel(
                 onSuccess = { summary ->
                     val blocks = db.dailyLogAndScheduleDao().getScheduleBlocksOnce()
                     RoutineAlarmScheduler.rescheduleAll(appContext, blocks)
+                    if (!summary.personalHubJson.isNullOrBlank()) {
+                        personalHubStore.importJson(summary.personalHubJson)
+                        EventAlarmScheduler.rescheduleAll(appContext, personalHubStore.state.value.events)
+                        schedulePersonalHubCloudPush()
+                    }
                     _toastMessage.value = summary.format()
                 },
                 onFailure = { e ->
@@ -2707,7 +3043,7 @@ class MainViewModel(
                 PendingDriveAction.BACKUP -> {
                     _driveMessage.value = "Uploading backup to Google Drive..."
                     val settings = settingsStore.settingsFlow.first()
-                    val json = BackupJsonCodec.exportToJson(db, settings)
+                    val json = BackupJsonCodec.exportToJson(db, settings, personalHubJson = personalHubStore.exportJson())
                     driveManager.uploadBackup(accessToken, json).fold(
                         onSuccess = { uploaded ->
                             settingsStore.update {
@@ -2757,6 +3093,11 @@ class MainViewModel(
                                 onSuccess = { summary ->
                                     val blocks = db.dailyLogAndScheduleDao().getScheduleBlocksOnce()
                                     RoutineAlarmScheduler.rescheduleAll(appContext, blocks)
+                                    if (!summary.personalHubJson.isNullOrBlank()) {
+                                        personalHubStore.importJson(summary.personalHubJson)
+                                        EventAlarmScheduler.rescheduleAll(appContext, personalHubStore.state.value.events)
+                                        schedulePersonalHubCloudPush()
+                                    }
                                     val msg = summary.format()
                                     _driveMessage.value = "Restored from Drive: $msg"
                                     _toastMessage.value = msg
@@ -2832,6 +3173,206 @@ class MainViewModel(
         val timer: FocusTimerSnapshot,
         val monitorRunning: Boolean
     )
+
+    // ==================== Personal Hub (Habits, Money, Clients, Notes, Events) ====================
+    private fun startPersonalHubCloudSync() {
+        viewModelScope.launch {
+            cloudSync.authStateFlow().collect { profile ->
+                hubListenJob?.cancel()
+                if (profile == null) return@collect
+                hubListenJob = viewModelScope.launch {
+                    cloudSync.observePersonalHubFromCloud().collect { (remoteJson, remoteUpdatedAt) ->
+                        val localUpdatedAt = hubSyncPrefs.getLong("hub_updated_at", 0L)
+                        if (suppressNextRemoteApply) {
+                            suppressNextRemoteApply = false
+                            return@collect
+                        }
+                        if (remoteUpdatedAt > localUpdatedAt && remoteJson != personalHubStore.exportJson()) {
+                            val imported = personalHubStore.importJson(remoteJson)
+                            if (imported) {
+                                hubSyncPrefs.edit().putLong("hub_updated_at", remoteUpdatedAt).apply()
+                                EventAlarmScheduler.rescheduleAll(appContext, personalHubStore.state.value.events)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun schedulePersonalHubCloudPush() {
+        val now = System.currentTimeMillis()
+        hubSyncPrefs.edit().putLong("hub_updated_at", now).apply()
+        if (cloudSync.currentUser() == null) return
+        hubPushJob?.cancel()
+        hubPushJob = viewModelScope.launch {
+            delay(1_200L)
+            val json = personalHubStore.exportJson()
+            suppressNextRemoteApply = true
+            val res = cloudSync.syncPersonalHubToCloud(json, now)
+            if (res.isFailure) suppressNextRemoteApply = false
+        }
+    }
+
+    fun addFinanceEntry(
+        type: FinanceType,
+        amount: Double,
+        categoryKey: String,
+        note: String,
+        personName: String,
+        dateMillis: Long = System.currentTimeMillis()
+    ) {
+        viewModelScope.launch {
+            personalHubStore.addFinanceEntry(type, amount, categoryKey, note, personName, dateMillis)
+            schedulePersonalHubCloudPush()
+            FocusMasterWidgetProvider.refreshAll(appContext)
+        }
+    }
+
+    fun toggleFinanceSettled(id: Long) {
+        viewModelScope.launch {
+            val moved = personalHubStore.toggleFinanceSettled(id)
+            if (moved != null && moved.isSettled) {
+                val msg = if (moved.type == FinanceType.EXPENSE) {
+                    "পরিশোধিত — খরচে যুক্ত হয়েছে"
+                } else {
+                    "গৃহীত — আয়ে যুক্ত হয়েছে"
+                }
+                _toastMessage.value = msg
+            }
+            schedulePersonalHubCloudPush()
+        }
+    }
+
+    fun deleteFinanceEntry(id: Long) {
+        viewModelScope.launch {
+            personalHubStore.deleteFinanceEntry(id)
+            schedulePersonalHubCloudPush()
+        }
+    }
+
+    fun saveClient(
+        existingId: Long?,
+        name: String,
+        countryCode: String,
+        contact: String,
+        notes: String,
+        totalBill: Double,
+        currency: String = "USD",
+        markPaid: Boolean? = null
+    ) {
+        viewModelScope.launch {
+            personalHubStore.saveClient(existingId, name, countryCode, contact, notes, totalBill, currency, markPaid)
+            schedulePersonalHubCloudPush()
+        }
+    }
+
+    fun toggleClientPaidStatus(clientId: Long) {
+        viewModelScope.launch {
+            val updated = personalHubStore.toggleClientPaidStatus(clientId)
+            if (updated != null && updated.totalBill > 0.0) {
+                val isPaid = updated.dueAmount <= 0.0
+                _toastMessage.value = if (isPaid) "Paid হিসেবে চিহ্নিত হয়েছে" else "Unpaid হিসেবে চিহ্নিত হয়েছে"
+            }
+            schedulePersonalHubCloudPush()
+        }
+    }
+
+    fun addClientPayment(clientId: Long, amount: Double, note: String) {
+        viewModelScope.launch {
+            personalHubStore.addClientPayment(clientId, amount, note)
+            schedulePersonalHubCloudPush()
+        }
+    }
+
+    fun deleteClient(id: Long) {
+        viewModelScope.launch {
+            personalHubStore.deleteClient(id)
+            schedulePersonalHubCloudPush()
+        }
+    }
+
+    fun savePersonalNote(existingId: Long?, title: String, content: String, tag: String) {
+        viewModelScope.launch {
+            personalHubStore.saveNote(existingId, title, content, tag)
+            schedulePersonalHubCloudPush()
+        }
+    }
+
+    fun togglePersonalNotePin(id: Long) {
+        viewModelScope.launch {
+            personalHubStore.toggleNotePin(id)
+            schedulePersonalHubCloudPush()
+        }
+    }
+
+    fun deletePersonalNote(id: Long) {
+        viewModelScope.launch {
+            personalHubStore.deleteNote(id)
+            schedulePersonalHubCloudPush()
+        }
+    }
+
+    fun convertNoteToTask(note: PersonalNote) {
+        val cal = java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.HOUR_OF_DAY, 23)
+            set(java.util.Calendar.MINUTE, 59)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }
+        saveTask(
+            existingId = null,
+            title = note.title,
+            description = note.content,
+            category = TaskCategory.PERSONAL_DEVELOPMENT,
+            priority = TaskPriority.MEDIUM,
+            deadlineMillis = cal.timeInMillis,
+            estimatedMinutes = 30,
+            recurrenceName = "NONE",
+            isMandatory = false,
+            requirePhoto = false,
+            requireScreenshot = false,
+            requireWritten = false,
+            requireFocusSession = false,
+            requireManualConfirm = true,
+            reminderIntervalMinutes = 0
+        )
+        _toastMessage.value = "নোটটি টাস্কে যোগ করা হয়েছে।"
+    }
+
+    fun addHabit(title: String) {
+        viewModelScope.launch { personalHubStore.addHabit(title) }
+    }
+
+    fun toggleHabitToday(id: Long) {
+        viewModelScope.launch { personalHubStore.toggleHabitToday(id) }
+    }
+
+    fun deleteHabit(id: Long) {
+        viewModelScope.launch { personalHubStore.deleteHabit(id) }
+    }
+
+    fun saveEvent(existingId: Long?, title: String, dateMillis: Long, category: String, note: String) {
+        viewModelScope.launch {
+            personalHubStore.saveEvent(existingId, title, dateMillis, category, note)
+            EventAlarmScheduler.rescheduleAll(appContext, personalHubStore.state.value.events)
+            schedulePersonalHubCloudPush()
+            FocusMasterWidgetProvider.refreshAll(appContext)
+            if (dateMillis > System.currentTimeMillis() + 5_000L) {
+                _toastMessage.value = "ইভেন্ট সেভ হয়েছে — রিমাইন্ডার চালু"
+            }
+        }
+    }
+
+    fun deleteEvent(id: Long) {
+        viewModelScope.launch {
+            EventAlarmScheduler.cancelEventAlarms(appContext, id)
+            personalHubStore.deleteEvent(id)
+            EventAlarmScheduler.rescheduleAll(appContext, personalHubStore.state.value.events)
+            schedulePersonalHubCloudPush()
+            FocusMasterWidgetProvider.refreshAll(appContext)
+        }
+    }
 
     companion object {
         private const val COACH_MIN_INTERVAL_MS = 2_500L

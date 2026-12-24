@@ -1,9 +1,11 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
 import {
   getAuth,
+  getRedirectResult,
   GoogleAuthProvider,
   onAuthStateChanged,
   signInWithPopup,
+  signInWithRedirect,
   signOut
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
 import {
@@ -76,7 +78,17 @@ const DASH_I18N = {
     tabRoutine: "রুটিন",
     tabBlocker: "ব্লকার",
     tabReports: "রিপোর্ট",
+    tabHub: "পার্সোনাল",
     tabSettings: "সেটিংস",
+    hubWallet: "ওয়ালেট",
+    hubClients: "ক্লায়েন্ট",
+    hubNotes: "নোটস",
+    hubEvents: "ইভেন্ট",
+    hubExport: "⬇ এক্সপোর্ট",
+    hubAddWalletTitle: "নতুন লেনদেন যোগ করুন",
+    hubAddClientTitle: "নতুন ক্লায়েন্ট যোগ করুন",
+    hubAddNoteTitle: "নতুন নোট লিখুন",
+    hubAddEventTitle: "নতুন ইভেন্ট যোগ করুন",
     quickStartFocus: "▶ ফোকাস শুরু",
     quickAddTask: "+ নতুন টাস্ক",
     progFocusLabel: "দৈনিক ফোকাস গোল",
@@ -185,7 +197,17 @@ const DASH_I18N = {
     tabRoutine: "Routine",
     tabBlocker: "Blocker",
     tabReports: "Reports",
+    tabHub: "Hub",
     tabSettings: "Settings",
+    hubWallet: "Wallet",
+    hubClients: "Clients",
+    hubNotes: "Notes",
+    hubEvents: "Events",
+    hubExport: "⬇ Export",
+    hubAddWalletTitle: "Add Wallet Entry",
+    hubAddClientTitle: "Add Client",
+    hubAddNoteTitle: "Add Note",
+    hubAddEventTitle: "Add Event",
     quickStartFocus: "▶ Start Focus",
     quickAddTask: "+ New Task",
     progFocusLabel: "Daily Focus Goal",
@@ -289,8 +311,14 @@ const state = {
   logs: [],
   sessions: [],
   blocked: [],
-  settings: null
+  settings: null,
+  hub: { finance: [], clients: [], notes: [], habits: [], events: [] },
+  hubCreatedAt: null
 };
+
+let activeHubTab = "wallet";
+let hubClientFilter = "all";
+let hubNoteSearch = "";
 
 const DAYS_SHORT = ["S", "M", "T", "W", "T", "F", "S"];
 
@@ -710,11 +738,20 @@ function subscribeUserData(uid) {
     document.getElementById("dashSyncStatus").textContent = "● Sync Issue";
   };
 
+  const markLiveSynced = () => {
+    const badge = document.getElementById("dashSyncStatus");
+    if (!badge) return;
+    const nowStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    badge.textContent = "● Live";
+    badge.title = `Last synced at ${nowStr}`;
+  };
+
   unsubscribers.push(
     onSnapshot(query(collection(db, "users", uid, "tasks")), snap => {
       state.tasks = snap.docs
         .map(d => ({ id: d.id, ...d.data() }))
         .sort((a, b) => (b.updatedAtMillis || 0) - (a.updatedAtMillis || 0));
+      markLiveSynced();
       renderAll();
     }, handleErr)
   );
@@ -760,12 +797,31 @@ function subscribeUserData(uid) {
       renderAll();
     }, handleErr)
   );
+  unsubscribers.push(
+    onSnapshot(doc(db, "users", uid, "personal_hub", "snapshot"), snap => {
+      if (snap.exists()) {
+        const data = snap.data();
+        state.hubCreatedAt = data.createdAt || null;
+        try {
+          const parsed = JSON.parse(data.hubJson || "{}");
+          state.hub = {
+            finance: Array.isArray(parsed.finance) ? parsed.finance : [],
+            clients: Array.isArray(parsed.clients) ? parsed.clients : [],
+            notes: Array.isArray(parsed.notes) ? parsed.notes : [],
+            habits: Array.isArray(parsed.habits) ? parsed.habits : [],
+            events: Array.isArray(parsed.events) ? parsed.events : []
+          };
+        } catch (_) {}
+      }
+      renderPersonalHub();
+    }, handleErr)
+  );
 }
 
 /* ==================== Renderers ==================== */
 function renderKpis() {
   const mode = state.settings?.disciplineMode || "NORMAL";
-  document.getElementById("dashModePill").textContent = mode;
+  document.getElementById("dashModePill").textContent = String(mode).replace(/_/g, " ");
 
   const latestLog = state.logs[0];
   const scoreVal = isLinkedMode() ? state.focusScore : (latestLog?.focusScoreSnapshot ?? null);
@@ -839,20 +895,6 @@ function initThemePickers() {
       btn.style.background = `linear-gradient(135deg, ${th.bg} 45%, ${th.dot} 45%)`;
       btn.addEventListener("click", () => applyWebTheme(th.id));
       dots.appendChild(btn);
-    });
-  }
-  const gallery = document.getElementById("settingsThemeGallery");
-  if (gallery) {
-    gallery.replaceChildren();
-    APP_THEMES_META.forEach(th => {
-      const card = el("button", `dash-theme-card${currentTheme === th.id ? " active" : ""}`, "");
-      card.type = "button";
-      card.dataset.themePick = th.id;
-      const swatch = el("span", "dash-theme-swatch", "");
-      swatch.style.background = `linear-gradient(135deg, ${th.bg} 48%, ${th.dot} 48%)`;
-      card.append(swatch, el("span", "", th.name));
-      card.addEventListener("click", () => applyWebTheme(th.id));
-      gallery.appendChild(card);
     });
   }
 }
@@ -1006,6 +1048,37 @@ function playFocusChime() {
   } catch (_) {}
 }
 
+const DEFAULT_PAGE_TITLE = "Focus Master — Web App";
+const collapsedTaskDays = new Set();
+let prevTimerPhaseKey = "READY";
+
+function updateNotifyBtnUI() {
+  const btn = document.getElementById("timerNotifyBtn");
+  if (!btn) return;
+  if (!("Notification" in window)) {
+    btn.hidden = true;
+    return;
+  }
+  const granted = Notification.permission === "granted";
+  btn.classList.toggle("is-enabled", granted);
+  btn.textContent = granted
+    ? (lang === "bn" ? "🔔 অ্যালার্ট চালু" : "🔔 Alerts ON")
+    : (lang === "bn" ? "🔔 অ্যালার্ট" : "🔔 Alerts");
+}
+
+function sendFocusDesktopNotification(title, body) {
+  try {
+    if ("Notification" in window && Notification.permission === "granted") {
+      const n = new Notification(title, {
+        body,
+        icon: "assets/logo.jpg",
+        tag: "focus-master-timer"
+      });
+      setTimeout(() => n.close(), 7000);
+    }
+  } catch (_) {}
+}
+
 function tickLocalTimer() {
   if (!localTimer.isRunning || localTimer.isPaused) return;
   if (localTimer.isBreakPhase) {
@@ -1015,7 +1088,9 @@ function tickLocalTimer() {
       localTimer.isRunning = false;
       localTimer.isBreakPhase = false;
       stopLocalTimerInterval();
-      showToast(lang === "bn" ? "ব্রেক শেষ! পরের ফোকাস শুরু করুন।" : "Break complete! Ready for the next round.");
+      const msg = lang === "bn" ? "ব্রেক শেষ! পরের ফোকাস শুরু করুন।" : "Break complete! Ready for the next round.";
+      showToast(msg);
+      sendFocusDesktopNotification("Focus Master", msg);
     }
   } else {
     localTimer.remainingSeconds = Math.max(0, localTimer.remainingSeconds - 1);
@@ -1023,7 +1098,9 @@ function tickLocalTimer() {
       playFocusChime();
       localTimer.isBreakPhase = true;
       localTimer.breakRemainingSeconds = 5 * 60;
-      showToast(lang === "bn" ? "দারুণ! ফোকাস সেশন সম্পন্ন — ৫ মিনিট ব্রেক।" : "Focus session complete! Enjoy a 5-min break.");
+      const msg = lang === "bn" ? "দারুণ! ফোকাস সেশন সম্পন্ন — ৫ মিনিট ব্রেক।" : "Focus session complete! Enjoy a 5-min break.";
+      showToast(msg);
+      sendFocusDesktopNotification("Focus Session Complete!", msg);
     }
   }
   renderTimerBar();
@@ -1116,6 +1193,47 @@ function renderTimerBar() {
     resumeBtn.hidden = true;
     skipBreakBtn.hidden = true;
   }
+
+  // Live tab title countdown + desktop notification for linked phone timer phase transitions
+  const phaseKey = !isActive ? "READY" : tm.isBreakPhase ? "BREAK" : tm.isPaused ? "PAUSED" : "RUNNING";
+  if (isLinkedMode() && prevTimerPhaseKey === "RUNNING" && phaseKey === "BREAK") {
+    playFocusChime();
+    sendFocusDesktopNotification(
+      "Focus Session Complete!",
+      lang === "bn" ? "দারুণ! ৫ মিনিটের ব্রেক শুরু হয়েছে।" : "Great work! Your 5-minute break has started."
+    );
+  } else if (isLinkedMode() && prevTimerPhaseKey === "BREAK" && phaseKey === "READY") {
+    playFocusChime();
+    sendFocusDesktopNotification(
+      "Break Complete!",
+      lang === "bn" ? "ব্রেক শেষ — পরের ফোকাস সেশন শুরু করুন।" : "Break is over — ready for your next focus session."
+    );
+  }
+  prevTimerPhaseKey = phaseKey;
+
+  if (isActive && !tm.isPaused) {
+    const secs = tm.isBreakPhase ? tm.breakRemainingSeconds : tm.remainingSeconds;
+    const prefix = tm.isBreakPhase ? "☕" : "⏱";
+    document.title = `${prefix} ${formatMmSs(secs)} — Focus Master`;
+  } else {
+    document.title = DEFAULT_PAGE_TITLE;
+  }
+  updateNotifyBtnUI();
+}
+
+function startOfDayTs(ms) {
+  const d = new Date(Number(ms) || Date.now());
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+}
+
+function formatTaskGroupLabel(dayStart) {
+  const todayStart = startOfDayTs(Date.now());
+  const diffDays = Math.round((dayStart - todayStart) / 86_400_000);
+  if (diffDays === 0) return lang === "bn" ? "আজ (Today)" : "Today";
+  if (diffDays === -1) return lang === "bn" ? "গতকাল (Yesterday)" : "Yesterday";
+  if (diffDays === 1) return lang === "bn" ? "আগামীকাল (Tomorrow)" : "Tomorrow";
+  return new Date(dayStart).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 }
 
 function renderTasks() {
@@ -1143,42 +1261,97 @@ function renderTasks() {
     return;
   }
 
+  // Group tasks by date (completed tasks by completedAtMillis/updatedAtMillis; pending by deadlineMillis/createdAtMillis)
+  const groupsMap = new Map();
   filtered.forEach(task => {
     const isDone = task.status === "COMPLETED";
-    const prio = task.priority || "MEDIUM";
-    const row = el("article", `dash-item prio-${prio}${isDone ? " is-done" : ""}`);
-    const checkBtn = el("button", `dash-check-circle${isDone ? " checked" : ""}`, "✓");
-    checkBtn.type = "button";
-    checkBtn.title = isDone ? "Mark pending" : "Mark completed";
-    checkBtn.addEventListener("click", () => toggleTaskDone(task));
+    const anchor = isDone
+      ? (task.completedAtMillis || task.updatedAtMillis || task.deadlineMillis || Date.now())
+      : (task.deadlineMillis || task.createdAtMillis || task.updatedAtMillis || Date.now());
+    const dayKey = startOfDayTs(anchor);
+    if (!groupsMap.has(dayKey)) groupsMap.set(dayKey, []);
+    groupsMap.get(dayKey).push(task);
+  });
 
-    const main = el("div", "dash-item-main");
-    main.appendChild(el("h4", "dash-item-title", task.title || "Untitled"));
-    if (task.description) main.appendChild(el("p", "dash-item-desc", task.description));
+  const sortedDayKeys = [...groupsMap.keys()].sort((a, b) => b - a);
+  sortedDayKeys.forEach(dayKey => {
+    const dayTasks = groupsMap.get(dayKey).sort((a, b) => {
+      const aDone = a.status === "COMPLETED" ? 1 : 0;
+      const bDone = b.status === "COMPLETED" ? 1 : 0;
+      if (aDone !== bDone) return aDone - bDone;
+      return (b.updatedAtMillis || 0) - (a.updatedAtMillis || 0);
+    });
+    const doneCount = dayTasks.filter(x => x.status === "COMPLETED").length;
+    const totalCount = dayTasks.length;
+    const totalMins = dayTasks.reduce((sum, x) => sum + (Number(x.estimatedMinutes) || 0), 0);
+    const allDone = totalCount > 0 && doneCount === totalCount;
+    const dayPct = totalCount ? Math.round((doneCount / totalCount) * 100) : 0;
+    const isCollapsed = collapsedTaskDays.has(dayKey);
 
-    const meta = el("div", "dash-item-meta");
-    if (task.mandatory) meta.appendChild(el("span", "dash-badge req", "REQUIRED"));
-    const prioClass = prio === "CRITICAL" ? "req" : prio === "HIGH" ? "high" : "";
-    meta.appendChild(el("span", `dash-badge ${prioClass}`.trim(), prio));
-    meta.appendChild(el("span", "dash-badge", `${task.estimatedMinutes || 30}m`));
-    if (task.recurrence && task.recurrence !== "NONE") meta.appendChild(el("span", "dash-badge", task.recurrence));
-    if (task.category) meta.appendChild(el("span", "", String(task.category).replace(/_/g, " ")));
-    main.appendChild(meta);
+    const header = el("div", `dash-date-group-header${isCollapsed ? " is-collapsed" : ""}`);
+    const top = el("div", "dash-date-group-top");
+    const left = el("div", "dash-date-group-left");
+    left.append(
+      el("span", "dash-date-chevron", "▾"),
+      el("span", "dash-date-title", formatTaskGroupLabel(dayKey))
+    );
+    const doneWord = lang === "bn" ? "শেষ" : "done";
+    const pillText = totalMins > 0 ? `${doneCount}/${totalCount} ${doneWord} • ${totalMins}m` : `${doneCount}/${totalCount} ${doneWord}`;
+    const pill = el("span", `dash-date-pill${allDone ? " all-done" : ""}`, pillText);
+    top.append(left, pill);
 
-    const actions = el("div", "dash-item-actions");
-    const editBtn = el("button", "dash-icon-btn", "✎");
-    editBtn.type = "button";
-    editBtn.title = "Edit task";
-    editBtn.addEventListener("click", () => openEditTaskModal(task));
+    const barTrack = el("div", "dash-date-bar-track");
+    const barFill = el("div", `dash-date-bar-fill${allDone ? " all-done" : ""}`);
+    barFill.style.width = `${dayPct}%`;
+    barTrack.appendChild(barFill);
 
-    const delBtn = el("button", "dash-icon-btn del", "🗑");
-    delBtn.type = "button";
-    delBtn.title = "Delete task";
-    delBtn.addEventListener("click", () => removeTask(task.id));
+    header.append(top, barTrack);
+    header.addEventListener("click", () => {
+      if (collapsedTaskDays.has(dayKey)) collapsedTaskDays.delete(dayKey);
+      else collapsedTaskDays.add(dayKey);
+      renderTasks();
+    });
+    list.appendChild(header);
 
-    actions.append(editBtn, delBtn);
-    row.append(checkBtn, main, actions);
-    list.appendChild(row);
+    if (isCollapsed) return;
+
+    dayTasks.forEach(task => {
+      const isDone = task.status === "COMPLETED";
+      const prio = task.priority || "MEDIUM";
+      const row = el("article", `dash-item prio-${prio}${isDone ? " is-done" : ""}`);
+      const checkBtn = el("button", `dash-check-circle${isDone ? " checked" : ""}`, "✓");
+      checkBtn.type = "button";
+      checkBtn.title = isDone ? "Mark pending" : "Mark completed";
+      checkBtn.addEventListener("click", () => toggleTaskDone(task));
+
+      const main = el("div", "dash-item-main");
+      main.appendChild(el("h4", "dash-item-title", task.title || "Untitled"));
+      if (task.description) main.appendChild(el("p", "dash-item-desc", task.description));
+
+      const meta = el("div", "dash-item-meta");
+      if (task.mandatory) meta.appendChild(el("span", "dash-badge req", "REQUIRED"));
+      const prioClass = prio === "CRITICAL" ? "req" : prio === "HIGH" ? "high" : "";
+      meta.appendChild(el("span", `dash-badge ${prioClass}`.trim(), prio));
+      meta.appendChild(el("span", "dash-badge", `${task.estimatedMinutes || 30}m`));
+      if (task.recurrence && task.recurrence !== "NONE") meta.appendChild(el("span", "dash-badge", task.recurrence));
+      if (task.category) meta.appendChild(el("span", "", String(task.category).replace(/_/g, " ")));
+      main.appendChild(meta);
+
+      const actions = el("div", "dash-item-actions");
+      const editBtn = el("button", "dash-icon-btn", "✎");
+      editBtn.type = "button";
+      editBtn.title = "Edit task";
+      editBtn.addEventListener("click", () => openEditTaskModal(task));
+
+      const delBtn = el("button", "dash-icon-btn del", "🗑");
+      delBtn.type = "button";
+      delBtn.title = "Delete task";
+      delBtn.addEventListener("click", () => removeTask(task.id));
+
+      actions.append(editBtn, delBtn);
+      row.append(checkBtn, main, actions);
+      list.appendChild(row);
+    });
   });
 }
 
@@ -1377,6 +1550,7 @@ function renderAll() {
   renderRoutines();
   renderBlocked();
   renderReports();
+  renderPersonalHub();
   renderSettingsForm();
 }
 
@@ -1737,13 +1911,41 @@ document.addEventListener("DOMContentLoaded", () => {
     if (e.target.id === "qrScannerModal") stopQrScanner();
   });
 
-  // Google Sign-In
+  // Handle result if returning from redirect-based Google Sign-In
+  getRedirectResult(auth).catch(err => {
+    const errBox = document.getElementById("dashAuthError");
+    if (!errBox || !err) return;
+    if (err?.code === "auth/unauthorized-domain") {
+      errBox.textContent = "Firebase Console → Authentication → Settings → Authorized domains-এ 'focusmaster-app.vercel.app' ডোমেইনটি যোগ করুন।";
+    } else if (err?.code === "auth/popup-closed-by-user") {
+      return;
+    } else {
+      errBox.textContent = err?.message || "Sign-in failed.";
+    }
+    errBox.hidden = false;
+  });
+
+  // Google Sign-In (auto-falls back to full-page redirect if browser blocks popups)
   document.getElementById("dashGoogleSignInBtn").addEventListener("click", async () => {
     const errBox = document.getElementById("dashAuthError");
     errBox.hidden = true;
     try {
       await signInWithPopup(auth, provider);
     } catch (err) {
+      if (
+        err?.code === "auth/popup-blocked" ||
+        err?.code === "auth/cancelled-popup-request" ||
+        err?.code === "auth/operation-not-supported-in-this-environment"
+      ) {
+        try {
+          await signInWithRedirect(auth, provider);
+          return;
+        } catch (redirErr) {
+          errBox.textContent = redirErr?.message || "Sign-in redirect failed.";
+          errBox.hidden = false;
+          return;
+        }
+      }
       if (err?.code === "auth/unauthorized-domain") {
         errBox.textContent = "Firebase Console → Authentication → Settings → Authorized domains-এ 'focusmaster-app.vercel.app' ডোমেইনটি যোগ করুন।";
       } else if (err?.code === "auth/popup-closed-by-user") {
@@ -1765,6 +1967,24 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
   document.getElementById("timerMinutesInput").addEventListener("input", () => renderTimerBar());
+  document.getElementById("timerNotifyBtn")?.addEventListener("click", async () => {
+    if (!("Notification" in window)) {
+      showToast(lang === "bn" ? "এই ব্রাউজারে ডেস্কটপ নোটিফিকেশন নেই।" : "Desktop notifications not supported in this browser.");
+      return;
+    }
+    const perm = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
+    updateNotifyBtnUI();
+    if (perm === "granted") {
+      playFocusChime();
+      sendFocusDesktopNotification(
+        "Focus Master Alerts Active",
+        lang === "bn" ? "ফোকাস বা ব্রেক শেষ হলে আপনাকে জানানো হবে।" : "You will be notified when focus or break ends."
+      );
+    } else {
+      showToast(lang === "bn" ? "ব্রাউজারে নোটিফিকেশন অনুমতি বন্ধ আছে।" : "Notifications blocked in browser settings.");
+    }
+  });
+  updateNotifyBtnUI();
 
   document.getElementById("timerStartBtn").addEventListener("click", () => {
     const sel = document.getElementById("timerTaskSelect");
@@ -1853,6 +2073,9 @@ document.addEventListener("DOMContentLoaded", () => {
     btn.addEventListener("click", () => switchTab(btn.dataset.tab));
   });
 
+  // Personal Hub tabs, forms & export
+  initPersonalHubBindings();
+
   // Restore Linked Device session from URL hash (#link=...) or sessionStorage (auto-clears on tab close!)
   const hashCode = getHashLinkCode();
   let savedCode = "";
@@ -1893,3 +2116,400 @@ document.addEventListener("DOMContentLoaded", () => {
     subscribeUserData(user.uid);
   });
 });
+
+/* ==================== Personal Hub Sync & Render (Wallet, Clients, Notes, Events) ==================== */
+const CURRENCY_SYMBOLS = { USD: "$", EUR: "€", GBP: "£", CAD: "CA$", BDT: "৳" };
+
+function fmtCur(amount, code = "USD") {
+  const n = Number(amount) || 0;
+  const numStr = n % 1 === 0 ? n.toLocaleString("en-US") : n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const key = String(code || "USD").trim().toUpperCase();
+  return CURRENCY_SYMBOLS[key] ? `${CURRENCY_SYMBOLS[key]}${numStr}` : `${key} ${numStr}`;
+}
+
+function fmtBdt(amount) {
+  return fmtCur(amount, "BDT");
+}
+
+function groupedHubAmounts(list, selector, fallback = "USD") {
+  const map = new Map();
+  list.forEach(c => {
+    const val = Number(selector(c)) || 0;
+    if (val <= 0) return;
+    const cur = String(c.currency || fallback).trim().toUpperCase() || fallback;
+    map.set(cur, (map.get(cur) || 0) + val);
+  });
+  if (map.size === 0) return fmtCur(0, fallback);
+  return Array.from(map.entries()).map(([k, v]) => fmtCur(v, k)).join(" · ");
+}
+
+async function persistPersonalHub() {
+  if (!currentUser) {
+    showToast(lang === "bn" ? "সিঙ্ক করতে Gmail দিয়ে লগইন করুন।" : "Sign in with Gmail to sync Personal Hub.");
+    return;
+  }
+  const hubJson = JSON.stringify(state.hub);
+  if (hubJson.length > 390000) {
+    showToast("Personal Hub size limit reached (400 KB).");
+    return;
+  }
+  const ref = doc(db, "users", currentUser.uid, "personal_hub", "snapshot");
+  const payload = {
+    userId: currentUser.uid,
+    hubJson,
+    updatedAtMillis: Date.now(),
+    createdAt: state.hubCreatedAt || serverTimestamp(),
+    updatedAt: serverTimestamp()
+  };
+  await setDoc(ref, payload);
+  showToast(t("savedCloud"));
+}
+
+function downloadTextFile(filename, content, mime) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+function csvCell(v) {
+  return `"${String(v ?? "").replace(/"/g, '""').replace(/[\r\n]+/g, " ")}"`;
+}
+
+function renderPersonalHub() {
+  renderHubWallet();
+  renderHubClients();
+  renderHubNotes();
+  renderHubEvents();
+}
+
+function renderHubWallet() {
+  const sumEl = document.getElementById("hubWalletSummary");
+  const listEl = document.getElementById("hubWalletList");
+  if (!sumEl || !listEl) return;
+  const items = [...state.hub.finance].sort((a, b) => (b.dateMillis || 0) - (a.dateMillis || 0));
+  const income = items.filter(e => e.type === "INCOME").reduce((s, e) => s + (Number(e.amount) || 0), 0);
+  const expense = items.filter(e => e.type === "EXPENSE").reduce((s, e) => s + (Number(e.amount) || 0), 0);
+  const balance = income - expense;
+
+  sumEl.innerHTML = "";
+  [
+    ["is-income", lang === "bn" ? "আয়" : "Income", fmtBdt(income)],
+    ["is-expense", lang === "bn" ? "খরচ" : "Expense", fmtBdt(expense)],
+    ["is-balance", lang === "bn" ? "ব্যালেন্স" : "Balance", fmtBdt(balance)]
+  ].forEach(([cls, lbl, val]) => {
+    const box = el("div", `hub-kpi-box ${cls}`);
+    box.appendChild(el("small", "", lbl));
+    box.appendChild(el("strong", "", val));
+    sumEl.appendChild(box);
+  });
+
+  listEl.innerHTML = "";
+  if (items.length === 0) {
+    listEl.appendChild(el("p", "dash-muted-text", lang === "bn" ? "কোনো লেনদেন নেই।" : "No wallet entries yet."));
+    return;
+  }
+  items.slice(0, 60).forEach(entry => {
+    const row = el("div", "hub-item-row");
+    const main = el("div", "hub-item-main");
+    main.appendChild(el("div", "hub-item-title", entry.categoryKey || entry.type));
+    const dStr = entry.dateMillis ? new Date(entry.dateMillis).toLocaleDateString() : "";
+    main.appendChild(el("div", "hub-item-sub", [dStr, entry.personName, entry.note].filter(Boolean).join(" • ")));
+    row.appendChild(main);
+
+    const actions = el("div", "hub-item-actions");
+    const isDue = entry.type === "DUE_TO_PAY" || entry.type === "DUE_TO_RECEIVE";
+    const amtCls = entry.type === "INCOME" ? "is-income" : entry.type === "EXPENSE" ? "is-expense" : "is-due";
+    const sign = entry.type === "INCOME" ? "+" : entry.type === "EXPENSE" ? "-" : "";
+    actions.appendChild(el("span", `hub-amount-tag ${amtCls}`, `${sign}${fmtBdt(entry.amount)}`));
+
+    if (isDue) {
+      const payBtn = el("button", "hub-status-btn is-paid", entry.type === "DUE_TO_PAY" ? "Paid" : "Received");
+      payBtn.type = "button";
+      payBtn.addEventListener("click", async () => {
+        entry.type = entry.type === "DUE_TO_PAY" ? "EXPENSE" : "INCOME";
+        entry.isSettled = true;
+        entry.dateMillis = Date.now();
+        await persistPersonalHub();
+      });
+      actions.appendChild(payBtn);
+    }
+
+    const delBtn = el("button", "btn btn-sm btn-danger-outline", "×");
+    delBtn.type = "button";
+    delBtn.addEventListener("click", async () => {
+      state.hub.finance = state.hub.finance.filter(x => x.id !== entry.id);
+      await persistPersonalHub();
+    });
+    actions.appendChild(delBtn);
+    row.appendChild(actions);
+    listEl.appendChild(row);
+  });
+}
+
+function renderHubClients() {
+  const listEl = document.getElementById("hubClientList");
+  if (!listEl) return;
+  const all = state.hub.clients;
+  const clientDue = c => Math.max(0, (Number(c.totalBill) || 0) - (c.payments || []).reduce((s, p) => s + (Number(p.amount) || 0), 0));
+  const clientPaid = c => (c.payments || []).reduce((s, p) => s + (Number(p.amount) || 0), 0);
+  const dueList = all.filter(c => clientDue(c) > 0);
+  const paidList = all.filter(c => (Number(c.totalBill) || 0) > 0 && clientDue(c) <= 0);
+  const fallback = all[0]?.currency || "USD";
+
+  const setStat = (id, label, count, amountStr) => {
+    const b = document.getElementById(id);
+    if (!b) return;
+    b.innerHTML = "";
+    b.appendChild(el("span", "hs-label", `${label} (${count})`));
+    b.appendChild(el("span", "hs-amount", amountStr));
+  };
+  setStat("hubClientStatAll", lang === "bn" ? "মোট" : "Total", all.length, groupedHubAmounts(all, c => c.totalBill, fallback));
+  setStat("hubClientStatDue", lang === "bn" ? "বাকি" : "Due", dueList.length, groupedHubAmounts(dueList, clientDue, fallback));
+  setStat("hubClientStatPaid", lang === "bn" ? "পরিশোধ" : "Paid", paidList.length, groupedHubAmounts(all, clientPaid, fallback));
+
+  const shown = hubClientFilter === "due" ? dueList : hubClientFilter === "paid" ? paidList : all;
+  listEl.innerHTML = "";
+  if (shown.length === 0) {
+    listEl.appendChild(el("p", "dash-muted-text", lang === "bn" ? "কোনো ক্লায়েন্ট নেই।" : "No clients found."));
+    return;
+  }
+  shown.forEach(c => {
+    const row = el("div", "hub-item-row");
+    const main = el("div", "hub-item-main");
+    main.appendChild(el("div", "hub-item-title", c.name));
+    main.appendChild(el("div", "hub-item-sub", [c.countryCode, c.contact, c.notes].filter(Boolean).join(" • ")));
+    row.appendChild(main);
+
+    const actions = el("div", "hub-item-actions");
+    actions.appendChild(el("span", "hub-amount-tag", fmtCur(c.totalBill, c.currency)));
+    const isPaid = (Number(c.totalBill) || 0) > 0 && clientDue(c) <= 0;
+    const statusBtn = el("button", `hub-status-btn ${isPaid ? "is-paid" : "is-unpaid"}`, isPaid ? "Paid" : "Unpaid");
+    statusBtn.type = "button";
+    statusBtn.addEventListener("click", async () => {
+      if ((Number(c.totalBill) || 0) <= 0) return;
+      c.payments = isPaid ? [] : [{ id: Date.now(), amount: Number(c.totalBill), note: "Paid", dateMillis: Date.now() }];
+      await persistPersonalHub();
+    });
+    actions.appendChild(statusBtn);
+
+    const delBtn = el("button", "btn btn-sm btn-danger-outline", "×");
+    delBtn.type = "button";
+    delBtn.addEventListener("click", async () => {
+      state.hub.clients = state.hub.clients.filter(x => x.id !== c.id);
+      await persistPersonalHub();
+    });
+    actions.appendChild(delBtn);
+    row.appendChild(actions);
+    listEl.appendChild(row);
+  });
+}
+
+function renderHubNotes() {
+  const listEl = document.getElementById("hubNoteList");
+  if (!listEl) return;
+  const q = hubNoteSearch.trim().toLowerCase();
+  const shown = [...state.hub.notes]
+    .filter(n => !q || String(n.title || "").toLowerCase().includes(q) || String(n.content || "").toLowerCase().includes(q))
+    .sort((a, b) => (Number(Boolean(b.isPinned)) - Number(Boolean(a.isPinned))) || ((b.updatedAtMillis || 0) - (a.updatedAtMillis || 0)));
+
+  listEl.innerHTML = "";
+  if (shown.length === 0) {
+    listEl.appendChild(el("p", "dash-muted-text", lang === "bn" ? "কোনো নোট নেই।" : "No notes yet."));
+    return;
+  }
+  shown.forEach(n => {
+    const row = el("div", "dash-card");
+    const head = el("div", "dash-card-head");
+    head.appendChild(el("h3", "", `${n.isPinned ? "📌 " : ""}${n.title}`));
+    const btns = el("div", "hub-item-actions");
+    const pinBtn = el("button", "btn btn-sm btn-secondary", n.isPinned ? "Unpin" : "Pin");
+    pinBtn.type = "button";
+    pinBtn.addEventListener("click", async () => {
+      n.isPinned = !n.isPinned;
+      await persistPersonalHub();
+    });
+    const delBtn = el("button", "btn btn-sm btn-danger-outline", "×");
+    delBtn.type = "button";
+    delBtn.addEventListener("click", async () => {
+      state.hub.notes = state.hub.notes.filter(x => x.id !== n.id);
+      await persistPersonalHub();
+    });
+    btns.appendChild(pinBtn);
+    btns.appendChild(delBtn);
+    head.appendChild(btns);
+    row.appendChild(head);
+    if (n.content) row.appendChild(el("p", "hub-note-body", n.content));
+    listEl.appendChild(row);
+  });
+}
+
+function renderHubEvents() {
+  const listEl = document.getElementById("hubEventList");
+  if (!listEl) return;
+  const shown = [...state.hub.events].sort((a, b) => (a.dateMillis || 0) - (b.dateMillis || 0));
+  listEl.innerHTML = "";
+  if (shown.length === 0) {
+    listEl.appendChild(el("p", "dash-muted-text", lang === "bn" ? "কোনো ইভেন্ট নেই।" : "No events scheduled."));
+    return;
+  }
+  const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
+  shown.forEach(ev => {
+    const d = new Date(ev.dateMillis || Date.now());
+    const evStart = new Date(d); evStart.setHours(0, 0, 0, 0);
+    const diffDays = Math.round((evStart.getTime() - todayStart.getTime()) / 86400000);
+    const countdown = diffDays === 0 ? (lang === "bn" ? "আজ" : "Today")
+      : diffDays === 1 ? (lang === "bn" ? "আগামীকাল" : "Tomorrow")
+      : diffDays > 1 ? `${diffDays}d` : `${-diffDays}d ago`;
+
+    const row = el("div", "hub-item-row");
+    const main = el("div", "hub-item-main");
+    main.appendChild(el("div", "hub-item-title", ev.title));
+    main.appendChild(el("div", "hub-item-sub", [d.toLocaleString(), ev.note].filter(Boolean).join(" • ")));
+    row.appendChild(main);
+
+    const actions = el("div", "hub-item-actions");
+    actions.appendChild(el("span", `dash-pill ${diffDays < 0 ? "" : "pill-amber"}`, countdown));
+    const delBtn = el("button", "btn btn-sm btn-danger-outline", "×");
+    delBtn.type = "button";
+    delBtn.addEventListener("click", async () => {
+      state.hub.events = state.hub.events.filter(x => x.id !== ev.id);
+      await persistPersonalHub();
+    });
+    actions.appendChild(delBtn);
+    row.appendChild(actions);
+    listEl.appendChild(row);
+  });
+}
+
+function initPersonalHubBindings() {
+  document.querySelectorAll("[data-hubtab]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      activeHubTab = btn.dataset.hubtab;
+      document.querySelectorAll("[data-hubtab]").forEach(b => b.classList.toggle("active", b.dataset.hubtab === activeHubTab));
+      document.getElementById("hubPaneWallet").hidden = activeHubTab !== "wallet";
+      document.getElementById("hubPaneClients").hidden = activeHubTab !== "clients";
+      document.getElementById("hubPaneNotes").hidden = activeHubTab !== "notes";
+      document.getElementById("hubPaneEvents").hidden = activeHubTab !== "events";
+    });
+  });
+
+  document.querySelectorAll("[data-cfilter]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      hubClientFilter = btn.dataset.cfilter;
+      document.querySelectorAll("[data-cfilter]").forEach(b => b.classList.toggle("active", b.dataset.cfilter === hubClientFilter));
+      renderHubClients();
+    });
+  });
+
+  document.getElementById("hubNoteSearch")?.addEventListener("input", e => {
+    hubNoteSearch = e.target.value;
+    renderHubNotes();
+  });
+
+  const dateInput = document.getElementById("hubFinDate");
+  if (dateInput && !dateInput.value) dateInput.value = todayDateKey();
+
+  document.getElementById("hubWalletForm")?.addEventListener("submit", async e => {
+    e.preventDefault();
+    const amount = parseFloat(document.getElementById("hubFinAmount").value);
+    if (!amount || amount <= 0) return;
+    const rawDate = document.getElementById("hubFinDate").value;
+    const dateMillis = rawDate ? new Date(`${rawDate}T12:00:00`).getTime() : Date.now();
+    state.hub.finance.unshift({
+      id: Date.now(),
+      type: document.getElementById("hubFinType").value,
+      amount,
+      categoryKey: document.getElementById("hubFinCategory").value.trim() || "OTHER",
+      personName: document.getElementById("hubFinPerson").value.trim(),
+      note: document.getElementById("hubFinNote").value.trim(),
+      dateMillis,
+      isSettled: false
+    });
+    e.target.reset();
+    if (dateInput) dateInput.value = todayDateKey();
+    await persistPersonalHub();
+  });
+
+  document.getElementById("hubClientForm")?.addEventListener("submit", async e => {
+    e.preventDefault();
+    const name = document.getElementById("hubClName").value.trim();
+    if (!name) return;
+    const bill = Math.max(0, parseFloat(document.getElementById("hubClBill").value) || 0);
+    const paid = document.getElementById("hubClPaid").checked;
+    state.hub.clients.unshift({
+      id: Date.now(),
+      name,
+      countryCode: document.getElementById("hubClCountry").value.trim() || "US",
+      contact: document.getElementById("hubClContact").value.trim(),
+      notes: "",
+      totalBill: bill,
+      currency: document.getElementById("hubClCurrency").value || "USD",
+      payments: paid && bill > 0 ? [{ id: Date.now() + 1, amount: bill, note: "Paid", dateMillis: Date.now() }] : [],
+      createdAtMillis: Date.now()
+    });
+    e.target.reset();
+    await persistPersonalHub();
+  });
+
+  document.getElementById("hubNoteForm")?.addEventListener("submit", async e => {
+    e.preventDefault();
+    const title = document.getElementById("hubNoteTitle").value.trim();
+    if (!title) return;
+    state.hub.notes.unshift({
+      id: Date.now(),
+      title,
+      content: document.getElementById("hubNoteContent").value.trim(),
+      tag: "",
+      isPinned: false,
+      updatedAtMillis: Date.now()
+    });
+    e.target.reset();
+    await persistPersonalHub();
+  });
+
+  document.getElementById("hubEventForm")?.addEventListener("submit", async e => {
+    e.preventDefault();
+    const title = document.getElementById("hubEvTitle").value.trim();
+    const dtVal = document.getElementById("hubEvDateTime").value;
+    if (!title || !dtVal) return;
+    state.hub.events.push({
+      id: Date.now(),
+      title,
+      dateMillis: new Date(dtVal).getTime(),
+      category: "",
+      note: document.getElementById("hubEvNote").value.trim()
+    });
+    e.target.reset();
+    await persistPersonalHub();
+  });
+
+  document.getElementById("hubExportBtn")?.addEventListener("click", () => {
+    if (activeHubTab === "wallet") {
+      const header = "Date,Type,Category,Amount,Person,Note,Settled";
+      const rows = state.hub.finance.map(e =>
+        [new Date(e.dateMillis || Date.now()).toISOString().slice(0, 10), e.type, e.categoryKey, e.amount, e.personName, e.note, e.isSettled].map(csvCell).join(",")
+      );
+      downloadTextFile("wallet_export.csv", [header, ...rows].join("\n"), "text/csv;charset=utf-8");
+    } else if (activeHubTab === "clients") {
+      const header = "Name,Country,Contact,Currency,TotalBill,Paid,Due";
+      const rows = state.hub.clients.map(c => {
+        const paid = (c.payments || []).reduce((s, p) => s + (Number(p.amount) || 0), 0);
+        const due = Math.max(0, (Number(c.totalBill) || 0) - paid);
+        return [c.name, c.countryCode, c.contact, c.currency, c.totalBill, paid, due].map(csvCell).join(",");
+      });
+      downloadTextFile("clients_export.csv", [header, ...rows].join("\n"), "text/csv;charset=utf-8");
+    } else if (activeHubTab === "notes") {
+      const txt = state.hub.notes.map(n => `${n.title}\n${n.content || ""}`).join("\n\n---\n\n");
+      downloadTextFile("notes_export.txt", txt, "text/plain;charset=utf-8");
+    } else {
+      const txt = state.hub.events.map(ev => `${ev.title}\n${new Date(ev.dateMillis || 0).toLocaleString()}\n${ev.note || ""}`).join("\n\n");
+      downloadTextFile("events_export.txt", txt, "text/plain;charset=utf-8");
+    }
+  });
+}

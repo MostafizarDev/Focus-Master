@@ -12,6 +12,7 @@ import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import com.example.BuildConfig
 import com.example.R
+import com.example.data.hub.PersonalHubStore
 import com.example.data.local.BlockedAppEntity
 import com.example.data.local.DailyLogEntity
 import com.example.data.local.FocusDatabase
@@ -125,7 +126,8 @@ data class CloudSyncSummary(
     val scheduleBlocks: Int = 0,
     val focusSessions: Int = 0,
     val blockedApps: Int = 0,
-    val settingsSynced: Boolean = false
+    val settingsSynced: Boolean = false,
+    val personalHubSynced: Boolean = false
 ) {
     fun formatSummary(verb: String): String {
         val parts = buildList {
@@ -136,6 +138,7 @@ data class CloudSyncSummary(
             if (focusSessions > 0) add("$focusSessions sessions")
             if (blockedApps > 0) add("$blockedApps apps")
             if (settingsSynced) add("settings")
+            if (personalHubSynced) add("hub")
         }
         return if (parts.isEmpty()) "$verb complete (0 changes)." else "$verb ${parts.joinToString(", ")}."
     }
@@ -434,7 +437,11 @@ class CloudSyncRepository(
         }
     }
 
-    suspend fun backupLocalDataToCloud(localDb: FocusDatabase, settings: UserSettings): Result<CloudSyncSummary> {
+    suspend fun backupLocalDataToCloud(
+        localDb: FocusDatabase,
+        settings: UserSettings,
+        personalHubJson: String? = null
+    ): Result<CloudSyncSummary> {
         val uid = try {
             requireUserId()
         } catch (e: Exception) {
@@ -455,6 +462,7 @@ class CloudSyncRepository(
             val sessionsCol = userCollection(uid, "focus_sessions")
             val appsCol = userCollection(uid, "blocked_apps")
             val settingsRef = userCollection(uid, "settings").document("preferences")
+            val hubRef = userCollection(uid, "personal_hub").document("snapshot")
 
             val existingTasks = tasksCol.get().await().documents.associate { it.id to it.getTimestamp("createdAt") }
             val existingSubtasks = subtasksCol.get().await().documents.associate { it.id to it.getTimestamp("createdAt") }
@@ -463,6 +471,9 @@ class CloudSyncRepository(
             val existingSessions = sessionsCol.get().await().documents.associate { it.id to it.getTimestamp("createdAt") }
             val existingApps = appsCol.get().await().documents.associate { it.id to it.getTimestamp("createdAt") }
             val existingSettingsCreated = settingsRef.get().await().getTimestamp("createdAt")
+            val existingHubCreated = if (!personalHubJson.isNullOrBlank()) {
+                runCatching { hubRef.get().await().getTimestamp("createdAt") }.getOrNull()
+            } else null
 
             val ops = mutableListOf<BatchOp>()
 
@@ -655,6 +666,19 @@ class CloudSyncRepository(
             )
             ops += BatchOp.Set(settingsRef, settingsPayload)
 
+            var hubSynced = false
+            if (!personalHubJson.isNullOrBlank() && personalHubJson.length in 2..MAX_HUB_JSON_CHARS) {
+                val hubPayload = mapOf<String, Any>(
+                    "userId" to uid,
+                    "hubJson" to personalHubJson,
+                    "updatedAtMillis" to System.currentTimeMillis(),
+                    "createdAt" to (existingHubCreated ?: FieldValue.serverTimestamp()),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+                ops += BatchOp.Set(hubRef, hubPayload)
+                hubSynced = true
+            }
+
             commitChunked(ops)
 
             Result.success(
@@ -665,7 +689,8 @@ class CloudSyncRepository(
                     scheduleBlocks = blocks.size,
                     focusSessions = sessions.size,
                     blockedApps = blockedApps.size,
-                    settingsSynced = true
+                    settingsSynced = true,
+                    personalHubSynced = hubSynced
                 )
             )
         } catch (e: CancellationException) {
@@ -678,7 +703,8 @@ class CloudSyncRepository(
 
     suspend fun restoreAllFromCloud(
         localDb: FocusDatabase,
-        settingsStore: UserSettingsStore
+        settingsStore: UserSettingsStore,
+        personalHubStore: PersonalHubStore? = null
     ): Result<CloudSyncSummary> {
         val uid = try {
             requireUserId()
@@ -884,6 +910,17 @@ class CloudSyncRepository(
                 settingsStore.update { it.copy(lastSyncedOwnerUid = uid) }
             }
 
+            var hubRestored = false
+            if (personalHubStore != null) {
+                val hubSnap = runCatching {
+                    userCollection(uid, "personal_hub").document("snapshot").get().await()
+                }.getOrNull()
+                val remoteHubJson = hubSnap?.getString("hubJson")
+                if (!remoteHubJson.isNullOrBlank()) {
+                    hubRestored = personalHubStore.importJson(remoteHubJson)
+                }
+            }
+
             Result.success(
                 CloudSyncSummary(
                     tasks = restoredTasks,
@@ -892,7 +929,8 @@ class CloudSyncRepository(
                     scheduleBlocks = restoredBlocks,
                     focusSessions = restoredSessions,
                     blockedApps = restoredApps,
-                    settingsSynced = settingsDoc != null
+                    settingsSynced = settingsDoc != null,
+                    personalHubSynced = hubRestored
                 )
             )
         } catch (e: CancellationException) {
@@ -943,7 +981,7 @@ class CloudSyncRepository(
         return try {
             val collections = listOf(
                 "tasks", "subtasks", "daily_logs", "schedule_blocks",
-                "focus_sessions", "blocked_apps", "settings"
+                "focus_sessions", "blocked_apps", "settings", "personal_hub"
             )
             val deleteOps = mutableListOf<BatchOp>()
             for (name in collections) {
@@ -976,9 +1014,58 @@ class CloudSyncRepository(
         }
     }
 
+    suspend fun syncPersonalHubToCloud(hubJson: String, updatedAtMillis: Long = System.currentTimeMillis()): Result<Unit> {
+        val uid = try {
+            requireUserId()
+        } catch (e: Exception) {
+            return Result.failure(e)
+        }
+        if (hubJson.length !in 2..MAX_HUB_JSON_CHARS) {
+            return Result.failure(IllegalArgumentException("Personal hub data exceeds 400 KB sync limit."))
+        }
+        val path = "users/$uid/personal_hub/snapshot"
+        return try {
+            val docRef = userCollection(uid, "personal_hub").document("snapshot")
+            val existingCreated = runCatching { docRef.get().await().getTimestamp("createdAt") }.getOrNull()
+            val payload = mapOf<String, Any>(
+                "userId" to uid,
+                "hubJson" to hubJson,
+                "updatedAtMillis" to updatedAtMillis.coerceAtLeast(0L),
+                "createdAt" to (existingCreated ?: FieldValue.serverTimestamp()),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            docRef.set(payload).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
+            Result.failure(e)
+        }
+    }
+
+    fun observePersonalHubFromCloud(): Flow<Pair<String, Long>> = callbackFlow {
+        val uid = auth.currentUser?.uid
+        if (uid == null) {
+            close()
+            return@callbackFlow
+        }
+        val reg = userCollection(uid, "personal_hub").document("snapshot")
+            .addSnapshotListener { snap, err ->
+                if (err != null || snap == null || !snap.exists()) return@addSnapshotListener
+                val json = snap.getString("hubJson") ?: return@addSnapshotListener
+                val updatedAt = snap.getLong("updatedAtMillis") ?: 0L
+                if (json.length in 2..MAX_HUB_JSON_CHARS) {
+                    trySend(json to updatedAt)
+                }
+            }
+        awaitClose { reg.remove() }
+    }
+
     companion object {
         private const val BATCH_LIMIT = 400
         private const val MAX_SYNCED_SESSIONS = 200
+        private const val MAX_HUB_JSON_CHARS = 390_000
         private val VALID_BLOCK_TYPES = setOf(
             "ROUTINE", "WORK", "FAMILY", "PLANNING", "GROWTH", "REVIEW", "REST", "LEARNING", "HEALTH"
         )

@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.CheckCircle
@@ -53,6 +54,8 @@ import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material.icons.filled.WatchLater
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -67,10 +70,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -108,12 +115,80 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
 private fun formatWatchDuration(minutes: Int): String {
     val safe = minutes.coerceIn(5, 480)
     val hrs = safe / 60
     val mins = safe % 60
     return "%02d:%02d".format(hrs, mins)
+}
+
+private fun startOfLocalDayMillis(millis: Long): Long {
+    val cal = Calendar.getInstance()
+    cal.timeInMillis = millis
+    cal.set(Calendar.HOUR_OF_DAY, 0)
+    cal.set(Calendar.MINUTE, 0)
+    cal.set(Calendar.SECOND, 0)
+    cal.set(Calendar.MILLISECOND, 0)
+    return cal.timeInMillis
+}
+
+private fun dayOffsetFromToday(millis: Long): Int {
+    val today = startOfLocalDayMillis(System.currentTimeMillis())
+    val target = startOfLocalDayMillis(millis)
+    return Math.round((target - today).toDouble() / 86_400_000.0).toInt()
+}
+
+private fun formatShortDueDate(millis: Long): String {
+    return when (dayOffsetFromToday(millis)) {
+        0 -> "Today"
+        1 -> "Tomorrow"
+        -1 -> "Yesterday"
+        else -> SimpleDateFormat("dd MMM", Locale.US).format(Date(millis))
+    }
+}
+
+private fun formatDueTime(millis: Long): String {
+    return SimpleDateFormat("hh:mm a", Locale.US).format(Date(millis))
+}
+
+private fun defaultTodayDeadlineMillis(): Long {
+    val now = Calendar.getInstance()
+    val candidate = Calendar.getInstance().apply {
+        add(Calendar.HOUR_OF_DAY, 4)
+    }
+    return if (candidate.get(Calendar.DAY_OF_YEAR) == now.get(Calendar.DAY_OF_YEAR) &&
+        candidate.get(Calendar.YEAR) == now.get(Calendar.YEAR)
+    ) {
+        candidate.timeInMillis
+    } else {
+        Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 23)
+            set(Calendar.MINUTE, 59)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+    }
+}
+
+private fun applyUtcPickerDateToLocal(utcMillis: Long, currentLocalMillis: Long): Long {
+    val utcCal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = utcMillis }
+    val oldLocal = Calendar.getInstance().apply { timeInMillis = currentLocalMillis }
+    val newLocal = Calendar.getInstance().apply {
+        set(Calendar.YEAR, utcCal.get(Calendar.YEAR))
+        set(Calendar.MONTH, utcCal.get(Calendar.MONTH))
+        set(Calendar.DAY_OF_MONTH, utcCal.get(Calendar.DAY_OF_MONTH))
+        set(Calendar.HOUR_OF_DAY, oldLocal.get(Calendar.HOUR_OF_DAY))
+        set(Calendar.MINUTE, oldLocal.get(Calendar.MINUTE))
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }
+    return newLocal.timeInMillis
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -137,7 +212,11 @@ fun TaskEditorSheet(
     var priority by rememberSaveable(stateKey) {
         mutableStateOf(TaskPriority.entries.firstOrNull { it.name == initial?.priority } ?: TaskPriority.MEDIUM)
     }
-    var hoursFromNow by rememberSaveable(stateKey) { mutableIntStateOf(4) }
+    var deadlineMillis by rememberSaveable(stateKey) {
+        mutableLongStateOf(initial?.deadlineMillis ?: defaultTodayDeadlineMillis())
+    }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var showTimePicker by remember { mutableStateOf(false) }
     var estimatedMinutes by rememberSaveable(stateKey) { mutableIntStateOf((initial?.estimatedMinutes ?: 30).coerceIn(5, 240)) }
     var isMandatory by rememberSaveable(stateKey) { mutableStateOf(initial?.isMandatory ?: false) }
     var requirePhoto by rememberSaveable(stateKey) { mutableStateOf(initial?.requirePhotoProof ?: false) }
@@ -197,13 +276,15 @@ fun TaskEditorSheet(
                     .testTag("task_title_input")
             )
 
-            // 2. Watch-Style Task Duration Card
+            // 2. Watch-Style Task Duration Card with compact Date & Time pickers on the right
             Surface(
                 color = palette.canvas.copy(alpha = 0.72f),
                 shape = RoundedCornerShape(18.dp),
                 border = BorderStroke(1.dp, palette.tealPrimary.copy(alpha = 0.35f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
+                val dueDateLabel = formatShortDueDate(deadlineMillis)
+                val dueTimeLabel = formatDueTime(deadlineMillis)
                 Column(
                     modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -214,39 +295,83 @@ fun TaskEditorSheet(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(
-                            modifier = Modifier.weight(1f, fill = false).padding(end = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(end = 6.dp)
                         ) {
                             Icon(Icons.Default.WatchLater, contentDescription = null, tint = palette.tealPrimary, modifier = Modifier.size(18.dp))
-                            Text(strings.taskEditorEstMinLabel, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(
+                                text = strings.taskEditorEstMinLabel,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
                         }
-                        if (initial == null) {
-                            Row(
-                                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                color = palette.blueContainer.copy(alpha = 0.75f),
+                                shape = RoundedCornerShape(9.dp),
+                                border = BorderStroke(1.dp, palette.blueSecondary.copy(alpha = 0.5f)),
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .clickable { showDatePicker = true }
+                                    .testTag("task_date_pick_chip")
                             ) {
-                                Icon(Icons.Default.Schedule, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(14.dp))
-                                listOf(2 to "+2h", 4 to "+4h", 8 to "+8h", 24 to "24h").forEach { (h, lbl) ->
-                                    val selected = hoursFromNow == h
-                                    Surface(
-                                        color = if (selected) palette.blueContainer else palette.card,
-                                        shape = RoundedCornerShape(8.dp),
-                                        border = BorderStroke(1.dp, if (selected) palette.blueSecondary else palette.outline),
-                                        modifier = Modifier
-                                            .minimumInteractiveComponentSize()
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .clickable { hoursFromNow = h }
-                                    ) {
-                                        Text(
-                                            text = lbl,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (selected) palette.blueSecondary else palette.textSecondary,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                        )
-                                    }
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.CalendarToday,
+                                        contentDescription = "Pick date",
+                                        tint = palette.blueSecondary,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = dueDateLabel,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = palette.blueSecondary,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
+                            Surface(
+                                color = palette.card,
+                                shape = RoundedCornerShape(9.dp),
+                                border = BorderStroke(1.dp, palette.outline),
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .clickable { showTimePicker = true }
+                                    .testTag("task_time_pick_chip")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Schedule,
+                                        contentDescription = "Set time",
+                                        tint = palette.tealPrimary,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = dueTimeLabel,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = palette.textPrimary,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
                                 }
                             }
                         }
@@ -259,7 +384,7 @@ fun TaskEditorSheet(
                         horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         val dialFraction = ((estimatedMinutes % 120).let { if (it == 0 && estimatedMinutes > 0) 120 else it } / 120f).coerceIn(0.05f, 1f)
-                        Box(modifier = Modifier.size(86.dp), contentAlignment = Alignment.Center) {
+                        Box(modifier = Modifier.size(84.dp), contentAlignment = Alignment.Center) {
                             Canvas(modifier = Modifier.fillMaxSize()) {
                                 val stroke = Stroke(width = 8.dp.toPx(), cap = StrokeCap.Round)
                                 drawArc(palette.outline, 0f, 360f, false, style = stroke)
@@ -286,55 +411,80 @@ fun TaskEditorSheet(
                             }
                         }
 
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.card)
+                                    .border(1.dp, palette.outline, CircleShape)
+                                    .clickable { estimatedMinutes = (estimatedMinutes - 5).coerceAtLeast(5) },
+                                contentAlignment = Alignment.Center
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .size(38.dp)
-                                        .clip(CircleShape)
-                                        .background(palette.card)
-                                        .border(1.dp, palette.outline, CircleShape)
-                                        .clickable { estimatedMinutes = (estimatedMinutes - 5).coerceAtLeast(5) },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Default.Remove, contentDescription = "Decrease 5 minutes", tint = palette.textPrimary, modifier = Modifier.size(18.dp))
-                                }
-                                Slider(
-                                    value = estimatedMinutes.coerceIn(5, 240).toFloat(),
-                                    onValueChange = { estimatedMinutes = ((it / 5f).toInt() * 5).coerceIn(5, 240) },
-                                    valueRange = 5f..240f,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .size(38.dp)
-                                        .clip(CircleShape)
-                                        .background(palette.card)
-                                        .border(1.dp, palette.outline, CircleShape)
-                                        .clickable { estimatedMinutes = (estimatedMinutes + 5).coerceAtMost(240) },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Default.Add, contentDescription = "Increase 5 minutes", tint = palette.tealPrimary, modifier = Modifier.size(18.dp))
-                                }
+                                Icon(Icons.Default.Remove, contentDescription = "Decrease 5 minutes", tint = palette.textPrimary, modifier = Modifier.size(18.dp))
                             }
-                            Row(
-                                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            Slider(
+                                value = estimatedMinutes.coerceIn(5, 240).toFloat(),
+                                onValueChange = { estimatedMinutes = ((it / 5f).toInt() * 5).coerceIn(5, 240) },
+                                valueRange = 5f..240f,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.card)
+                                    .border(1.dp, palette.outline, CircleShape)
+                                    .clickable { estimatedMinutes = (estimatedMinutes + 5).coerceAtMost(240) },
+                                contentAlignment = Alignment.Center
                             ) {
-                                listOf(15, 30, 45, 60, 90, 120).forEach { presetMin ->
-                                    val selected = estimatedMinutes == presetMin
-                                    FilterChip(
-                                        selected = selected,
-                                        onClick = { estimatedMinutes = presetMin },
-                                        label = {
-                                            Text(if (presetMin >= 60 && presetMin % 60 == 0) "${presetMin / 60}h" else "${presetMin}m")
-                                        }
+                                Icon(Icons.Default.Add, contentDescription = "Increase 5 minutes", tint = palette.tealPrimary, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+
+                    // Evenly distributed duration chips so all 6 fit cleanly without clipping
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf(15, 30, 45, 60, 90, 120).forEach { presetMin ->
+                            val selected = estimatedMinutes == presetMin
+                            val label = when (presetMin) {
+                                90 -> "1.5h"
+                                60, 120 -> "${presetMin / 60}h"
+                                else -> "${presetMin}m"
+                            }
+                            Surface(
+                                color = if (selected) palette.blueContainer else palette.card,
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (selected) palette.blueSecondary else palette.outline
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .minimumInteractiveComponentSize()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { estimatedMinutes = presetMin }
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(vertical = 8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (selected) palette.blueSecondary else palette.textPrimary,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
                             }
@@ -600,7 +750,6 @@ fun TaskEditorSheet(
                 text = strings.taskEditorSaveBtn,
                 icon = Icons.Default.Verified,
                 onClick = {
-                    val deadline = initial?.deadlineMillis ?: (System.currentTimeMillis() + hoursFromNow * 3_600_000L)
                     val pendingInput = draftSubtaskInput.trim()
                     val finalSubtasks = if (initial == null && pendingInput.isNotEmpty()) {
                         draftSubtasks + pendingInput
@@ -612,7 +761,7 @@ fun TaskEditorSheet(
                         description,
                         category,
                         priority,
-                        deadline,
+                        deadlineMillis,
                         estimatedMinutes,
                         initial?.recurrence ?: RecurrenceType.NONE.name,
                         isMandatory,
@@ -632,6 +781,74 @@ fun TaskEditorSheet(
             )
             Spacer(Modifier.height(16.dp))
         }
+    }
+
+    if (showDatePicker) {
+        val localCal = Calendar.getInstance().apply { timeInMillis = deadlineMillis }
+        val initialUtcMillis = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+            clear()
+            set(localCal.get(Calendar.YEAR), localCal.get(Calendar.MONTH), localCal.get(Calendar.DAY_OF_MONTH))
+        }.timeInMillis
+        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = initialUtcMillis)
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    datePickerState.selectedDateMillis?.let { pickedUtc ->
+                        deadlineMillis = applyUtcPickerDateToLocal(pickedUtc, deadlineMillis)
+                    }
+                    showDatePicker = false
+                }) {
+                    Text("OK", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text("Cancel")
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+
+    if (showTimePicker) {
+        val localCal = Calendar.getInstance().apply { timeInMillis = deadlineMillis }
+        val timePickerState = rememberTimePickerState(
+            initialHour = localCal.get(Calendar.HOUR_OF_DAY),
+            initialMinute = localCal.get(Calendar.MINUTE),
+            is24Hour = false
+        )
+        AlertDialog(
+            onDismissRequest = { showTimePicker = false },
+            containerColor = palette.card,
+            title = { Text("Select Due Time", fontWeight = FontWeight.Bold) },
+            text = {
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    TimePicker(state = timePickerState)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val updated = Calendar.getInstance().apply {
+                        timeInMillis = deadlineMillis
+                        set(Calendar.HOUR_OF_DAY, timePickerState.hour)
+                        set(Calendar.MINUTE, timePickerState.minute)
+                        set(Calendar.SECOND, 0)
+                        set(Calendar.MILLISECOND, 0)
+                    }
+                    deadlineMillis = updated.timeInMillis
+                    showTimePicker = false
+                }) {
+                    Text("OK", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTimePicker = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }
 

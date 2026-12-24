@@ -23,19 +23,23 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.AddCircleOutline
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
@@ -109,6 +113,10 @@ fun DashboardScreen(
     onOpenSettingsClick: () -> Unit = {},
     onOpenHelpClick: () -> Unit = {},
     onOpenRoutineClick: () -> Unit = onOpenReportsClick,
+    onOpenMoneyClick: () -> Unit = {},
+    onOpenClientsClick: () -> Unit = {},
+    onOpenNotesClick: () -> Unit = {},
+    onOpenEventsClick: () -> Unit = {},
     onToggleRoutineDoneToday: (ScheduleBlockEntity) -> Unit = {},
     onPlayDailyMotivation: () -> Unit = {},
     onQuickStartTaskFocus: (TaskEntity) -> Unit = { onStartFocusClick() },
@@ -479,41 +487,93 @@ fun DashboardScreen(
                 }
             }
 
-            // 4-Tile Quick Shortcut Strip
+            // 4x2 Quick Shortcut Grid
             item {
                 val isUnlocked = state.entertainmentUnlockState is EntertainmentUnlockState.Unlocked
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    ShortcutTile(
-                        label = strings.tabRoutine,
-                        icon = Icons.Default.Alarm,
-                        accent = palette.tealPrimary,
-                        modifier = Modifier.weight(1f),
-                        onClick = onOpenRoutineClick
-                    )
-                    ShortcutTile(
-                        label = strings.hubRewards,
-                        icon = if (isUnlocked) Icons.Default.EmojiEvents else Icons.Default.Lock,
-                        accent = palette.amberWarning,
-                        modifier = Modifier.weight(1f),
-                        onClick = onOpenRewardsClick
-                    )
-                    ShortcutTile(
-                        label = strings.hubReportsShort,
-                        icon = Icons.Default.BarChart,
-                        accent = palette.blueSecondary,
-                        modifier = Modifier.weight(1f),
-                        onClick = onOpenReportsClick
-                    )
-                    ShortcutTile(
-                        label = strings.coachShort,
-                        icon = Icons.Default.Psychology,
-                        accent = palette.emeraldSuccess,
-                        modifier = Modifier.weight(1f),
-                        onClick = onOpenHeadmasterClick
-                    )
+                val isBn = lang == UiLanguage.BANGLA
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        ShortcutTile(
+                            label = strings.tabRoutine,
+                            icon = Icons.Default.Alarm,
+                            accent = palette.tealPrimary,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("shortcut_routine"),
+                            onClick = onOpenRoutineClick
+                        )
+                        ShortcutTile(
+                            label = strings.hubRewards,
+                            icon = if (isUnlocked) Icons.Default.EmojiEvents else Icons.Default.Lock,
+                            accent = palette.amberWarning,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("shortcut_rewards"),
+                            onClick = onOpenRewardsClick
+                        )
+                        ShortcutTile(
+                            label = strings.hubReportsShort,
+                            icon = Icons.Default.BarChart,
+                            accent = palette.blueSecondary,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("shortcut_reports"),
+                            onClick = onOpenReportsClick
+                        )
+                        ShortcutTile(
+                            label = strings.coachShort,
+                            icon = Icons.Default.Psychology,
+                            accent = palette.emeraldSuccess,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("shortcut_coach"),
+                            onClick = onOpenHeadmasterClick
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        ShortcutTile(
+                            label = if (isBn) "ওয়ালেট" else "Wallet",
+                            icon = Icons.Default.AccountBalanceWallet,
+                            accent = palette.emeraldSuccess,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("shortcut_wallet"),
+                            onClick = onOpenMoneyClick
+                        )
+                        ShortcutTile(
+                            label = if (isBn) "ক্লায়েন্ট" else "Clients",
+                            icon = Icons.Default.Groups,
+                            accent = palette.blueSecondary,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("shortcut_clients"),
+                            onClick = onOpenClientsClick
+                        )
+                        ShortcutTile(
+                            label = if (isBn) "নোটস" else "Notes",
+                            icon = Icons.Default.Description,
+                            accent = palette.tealPrimary,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("shortcut_notes"),
+                            onClick = onOpenNotesClick
+                        )
+                        ShortcutTile(
+                            label = if (isBn) "ইভেন্ট" else "Events",
+                            icon = Icons.Default.Event,
+                            accent = palette.amberWarning,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("shortcut_events"),
+                            onClick = onOpenEventsClick
+                        )
+                    }
                 }
             }
 

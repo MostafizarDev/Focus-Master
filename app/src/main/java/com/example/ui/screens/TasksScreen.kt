@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -41,6 +42,8 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.Work
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -48,8 +51,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
@@ -92,8 +97,50 @@ import com.example.ui.i18n.LocalAppStrings
 import com.example.ui.theme.LocalFocusPalette
 import com.example.viewmodel.MainUiState
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+
+private data class TaskDateGroup(
+    val dayStartMillis: Long,
+    val label: String,
+    val tasks: List<TaskEntity>,
+    val doneCount: Int,
+    val totalMinutes: Int
+)
+
+private fun startOfDayMillis(timeMillis: Long): Long {
+    val cal = Calendar.getInstance()
+    cal.timeInMillis = timeMillis
+    cal.set(Calendar.HOUR_OF_DAY, 0)
+    cal.set(Calendar.MINUTE, 0)
+    cal.set(Calendar.SECOND, 0)
+    cal.set(Calendar.MILLISECOND, 0)
+    return cal.timeInMillis
+}
+
+private fun formatTaskDateLabel(dayStartMillis: Long, todayStartMillis: Long, lang: UiLanguage): String {
+    val dayMs = 86_400_000L
+    val diffDays = Math.round((dayStartMillis - todayStartMillis).toDouble() / dayMs).toInt()
+    return when (diffDays) {
+        0 -> when (lang) {
+            UiLanguage.BANGLA -> "আজ"
+            UiLanguage.BANGLISH -> "Ajke (Today)"
+            UiLanguage.ENGLISH -> "Today"
+        }
+        -1 -> when (lang) {
+            UiLanguage.BANGLA -> "গতকাল"
+            UiLanguage.BANGLISH -> "Gotokal (Yesterday)"
+            UiLanguage.ENGLISH -> "Yesterday"
+        }
+        1 -> when (lang) {
+            UiLanguage.BANGLA -> "আগামীকাল"
+            UiLanguage.BANGLISH -> "Agamikal (Tomorrow)"
+            UiLanguage.ENGLISH -> "Tomorrow"
+        }
+        else -> SimpleDateFormat("dd MMM yyyy", Locale.US).format(Date(dayStartMillis))
+    }
+}
 
 private fun taskCategoryIcon(categoryName: String, isDone: Boolean): ImageVector {
     if (isDone) return Icons.Default.CheckCircle
@@ -152,6 +199,8 @@ fun TasksScreen(
     var taskPendingDelete by remember { mutableStateOf<TaskEntity?>(null) }
     var filterTab by remember { mutableIntStateOf(0) } // 0=All, 1=Pending, 2=Done
 
+    var collapsedDays by remember { mutableStateOf(setOf<Long>()) }
+
     val pendingCount = state.tasks.count { it.status != TaskStatus.COMPLETED.name }
     val doneCount = state.tasks.count { it.status == TaskStatus.COMPLETED.name }
     val displayedTasks = remember(state.tasks, filterTab, searchQuery) {
@@ -166,6 +215,33 @@ fun TasksScreen(
                 task.description.contains(searchQuery, ignoreCase = true)
             tabOk && searchOk
         }
+    }
+    val dateGroups = remember(displayedTasks, lang) {
+        val todayStart = startOfDayMillis(System.currentTimeMillis())
+        displayedTasks
+            .groupBy { task ->
+                val anchorMillis = if (task.status == TaskStatus.COMPLETED.name) {
+                    task.completedAtMillis ?: task.updatedAtMillis
+                } else {
+                    task.deadlineMillis
+                }
+                startOfDayMillis(anchorMillis)
+            }
+            .entries
+            .sortedByDescending { it.key }
+            .map { (dayStart, dayTasks) ->
+                val sorted = dayTasks.sortedWith(
+                    compareBy<TaskEntity> { it.status == TaskStatus.COMPLETED.name }
+                        .thenByDescending { if (it.status == TaskStatus.COMPLETED.name) it.completedAtMillis ?: it.updatedAtMillis else -it.deadlineMillis }
+                )
+                TaskDateGroup(
+                    dayStartMillis = dayStart,
+                    label = formatTaskDateLabel(dayStart, todayStart, lang),
+                    tasks = sorted,
+                    doneCount = sorted.count { it.status == TaskStatus.COMPLETED.name },
+                    totalMinutes = sorted.sumOf { it.estimatedMinutes }
+                )
+            }
     }
 
     Column(
@@ -237,26 +313,122 @@ fun TasksScreen(
                     )
                 }
             } else {
-                items(displayedTasks, key = { it.id }) { task ->
-                    Box(modifier = Modifier.animateItem()) {
-                        SwipeableTaskCard(
-                            task = task,
-                            subtasks = state.subtasksByTask[task.id].orEmpty(),
-                            expanded = expandedTaskId == task.id,
-                            onToggleExpand = {
-                                expandedTaskId = if (expandedTaskId == task.id) null else task.id
-                            },
-                            onEdit = {
-                                editingTask = task
-                                showCreateEditor = true
-                            },
-                            onDelete = { taskPendingDelete = task },
-                            onStatusChange = { status -> onUpdateStatus(task, status) },
-                            onStartFocus = { onStartFocusForTask(task) },
-                            onAddSubtask = { title -> onAddSubtask(task.id, title) },
-                            onToggleSubtask = onToggleSubtask,
-                            onDeleteSubtask = onDeleteSubtask
-                        )
+                dateGroups.forEach { group ->
+                    val isCollapsed = group.dayStartMillis in collapsedDays
+                    val total = group.tasks.size
+                    val allDone = total > 0 && group.doneCount == total
+                    val progress = if (total > 0) group.doneCount.toFloat() / total.toFloat() else 0f
+                    val badgeAccent = if (allDone) palette.emeraldSuccess else palette.tealPrimary
+                    item(key = "date_header_${group.dayStartMillis}") {
+                        Surface(
+                            color = palette.surface.copy(alpha = if (palette.isDark) 0.72f else 0.9f),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    collapsedDays = if (isCollapsed) {
+                                        collapsedDays - group.dayStartMillis
+                                    } else {
+                                        collapsedDays + group.dayStartMillis
+                                    }
+                                }
+                                .testTag("task_date_header_${group.dayStartMillis}")
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isCollapsed) Icons.Default.ChevronRight else Icons.Default.ExpandMore,
+                                            contentDescription = if (isCollapsed) "Expand date group" else "Collapse date group",
+                                            tint = palette.textSecondary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Default.CalendarToday,
+                                            contentDescription = null,
+                                            tint = badgeAccent,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = group.label,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = palette.textPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    val doneWord = if (lang == UiLanguage.BANGLA) "শেষ" else "done"
+                                    val summaryText = if (group.totalMinutes > 0) {
+                                        "${group.doneCount}/$total $doneWord • ${group.totalMinutes}m"
+                                    } else {
+                                        "${group.doneCount}/$total $doneWord"
+                                    }
+                                    Surface(
+                                        color = badgeAccent.copy(alpha = 0.14f),
+                                        shape = RoundedCornerShape(50)
+                                    ) {
+                                        Text(
+                                            text = summaryText,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = badgeAccent,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        )
+                                    }
+                                }
+                                LinearProgressIndicator(
+                                    progress = { progress },
+                                    color = badgeAccent,
+                                    trackColor = palette.outline.copy(alpha = 0.2f),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(3.dp)
+                                        .clip(RoundedCornerShape(50))
+                                )
+                            }
+                        }
+                    }
+                    if (!isCollapsed) {
+                        items(group.tasks, key = { it.id }) { task ->
+                            Box(modifier = Modifier.animateItem()) {
+                                SwipeableTaskCard(
+                                    task = task,
+                                    subtasks = state.subtasksByTask[task.id].orEmpty(),
+                                    expanded = expandedTaskId == task.id,
+                                    onToggleExpand = {
+                                        expandedTaskId = if (expandedTaskId == task.id) null else task.id
+                                    },
+                                    onEdit = {
+                                        editingTask = task
+                                        showCreateEditor = true
+                                    },
+                                    onDelete = { taskPendingDelete = task },
+                                    onStatusChange = { status -> onUpdateStatus(task, status) },
+                                    onStartFocus = { onStartFocusForTask(task) },
+                                    onAddSubtask = { title -> onAddSubtask(task.id, title) },
+                                    onToggleSubtask = onToggleSubtask,
+                                    onDeleteSubtask = onDeleteSubtask
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -481,49 +653,53 @@ private fun TaskCardItem(
         task.requireWrittenReport || task.requireFocusSession || task.requireManualConfirm
 
     CommandGlassCard(
-        borderColor = if (task.isMandatory && !isDone) palette.crimsonError.copy(alpha = 0.5f) else accentColor.copy(alpha = 0.25f),
-        cornerRadius = 15.dp,
-        contentPadding = PaddingValues(12.dp),
-        contentSpacing = 8.dp,
+        borderColor = if (task.isMandatory && !isDone) palette.crimsonError.copy(alpha = 0.45f) else accentColor.copy(alpha = 0.24f),
+        cornerRadius = 13.dp,
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp),
+        contentSpacing = 5.dp,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("task_item_card_${task.id}")
     ) {
-        // Clean Top Row: Category/State Icon + Title + Single subtle status/time line + Edit/Delete
+        // Compact Top Row: Small Icon + Title + Meta line + Edit/Delete
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
                 modifier = Modifier
                     .weight(1f)
                     .clickable(onClick = onToggleExpand),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(9.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 CompactIconBadge(
                     icon = taskCategoryIcon(task.category, isDone),
                     accent = accentColor,
-                    sizeDp = 42,
-                    iconSizeDp = 22
+                    sizeDp = 32,
+                    iconSizeDp = 17
                 )
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(
                         text = task.title,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None,
                         color = if (isDone) palette.textSecondary else palette.textPrimary
                     )
-                    // Minimal clean metadata line without badge clutter
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Icon(Icons.Default.Schedule, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(13.dp))
+                        Icon(
+                            Icons.Default.Schedule,
+                            contentDescription = null,
+                            tint = palette.textMuted,
+                            modifier = Modifier.size(11.dp)
+                        )
                         val subSuffix = if (subtasks.isNotEmpty()) {
                             " • ${subtasks.count { it.isDone }}/${subtasks.size}"
                         } else {
@@ -531,62 +707,161 @@ private fun TaskCardItem(
                         }
                         Text(
                             text = "${task.estimatedMinutes}m • $deadlineStr$subSuffix",
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                             color = palette.textSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         if (task.isMandatory && !isDone) {
-                            StatusPill(text = strings.mandatoryBadge, accent = palette.crimsonError, icon = Icons.Default.Lock)
+                            Icon(
+                                Icons.Default.Lock,
+                                contentDescription = strings.mandatoryBadge,
+                                tint = palette.crimsonError,
+                                modifier = Modifier.size(12.dp)
+                            )
                         }
                     }
                 }
             }
-            Row {
-                IconButton(onClick = onEdit) {
-                    Icon(Icons.Default.Edit, contentDescription = "Edit task", tint = palette.textSecondary, modifier = Modifier.size(18.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    onClick = onEdit,
+                    shape = RoundedCornerShape(8.dp),
+                    color = Color.Transparent,
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Default.Edit,
+                            contentDescription = "Edit task",
+                            tint = palette.textSecondary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
-                IconButton(onClick = onDelete) {
-                    Icon(Icons.Default.Delete, contentDescription = "Delete task", tint = palette.crimsonError, modifier = Modifier.size(18.dp))
+                Surface(
+                    onClick = onDelete,
+                    shape = RoundedCornerShape(8.dp),
+                    color = Color.Transparent,
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Default.Delete,
+                            contentDescription = "Delete task",
+                            tint = palette.crimsonError.copy(alpha = 0.85f),
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
         }
 
-        // Clean Primary Actions
+        // Slim Inline Action Pills
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (!isDone) {
-                CommandPrimaryButton(
-                    text = strings.focusBtn,
-                    icon = Icons.Default.PlayArrow,
+                Surface(
                     onClick = onStartFocus,
-                    modifier = Modifier.weight(1f)
-                )
-                CommandTonalButton(
-                    text = if (needsProofPrompt) strings.verifyBtn else strings.taskQuickDoneBtn,
-                    icon = if (needsProofPrompt) Icons.Default.Verified else Icons.Default.CheckCircle,
-                    accent = palette.emeraldSuccess,
-                    onClick = { onStatusChange(TaskStatus.COMPLETED) },
+                    shape = RoundedCornerShape(9.dp),
+                    color = palette.tealPrimary,
                     modifier = Modifier
                         .weight(1f)
+                        .height(31.dp)
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Default.PlayArrow,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(Modifier.size(3.dp))
+                        Text(
+                            text = strings.focusBtn,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Surface(
+                    onClick = { onStatusChange(TaskStatus.COMPLETED) },
+                    shape = RoundedCornerShape(9.dp),
+                    color = palette.emeraldSuccess.copy(alpha = 0.14f),
+                    border = BorderStroke(0.75.dp, palette.emeraldSuccess.copy(alpha = 0.4f)),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(31.dp)
                         .testTag("complete_task_btn_${task.id}")
-                )
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            if (needsProofPrompt) Icons.Default.Verified else Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            tint = palette.emeraldSuccess,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(Modifier.size(4.dp))
+                        Text(
+                            text = if (needsProofPrompt) strings.verifyBtn else strings.taskQuickDoneBtn,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.emeraldSuccess,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             } else {
-                CommandTonalButton(
-                    text = strings.reopenTask,
-                    accent = palette.blueSecondary,
+                Surface(
                     onClick = { onStatusChange(TaskStatus.PENDING) },
-                    modifier = Modifier.weight(1f)
-                )
+                    shape = RoundedCornerShape(9.dp),
+                    color = palette.blueSecondary.copy(alpha = 0.14f),
+                    border = BorderStroke(0.75.dp, palette.blueSecondary.copy(alpha = 0.4f)),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(31.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = strings.reopenTask,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.blueSecondary,
+                            maxLines = 1
+                        )
+                    }
+                }
             }
-            IconButton(onClick = onToggleExpand) {
-                Icon(
-                    imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                    contentDescription = "Expand subtasks"
-                )
+            Surface(
+                onClick = onToggleExpand,
+                shape = RoundedCornerShape(9.dp),
+                color = palette.cardElevated.copy(alpha = 0.55f),
+                modifier = Modifier.size(31.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = "Expand subtasks",
+                        tint = palette.textSecondary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         }
 

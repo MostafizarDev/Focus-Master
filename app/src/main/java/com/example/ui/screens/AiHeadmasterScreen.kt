@@ -32,10 +32,12 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -108,6 +110,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -118,6 +121,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.example.ai.COACH_SLASH_COMMANDS
+import com.example.ai.MentionMode
+import com.example.ai.extractAtMentionQuery
+import com.example.ai.extractSlashQuery
+import com.example.model.TaskStatus
 import androidx.compose.ui.unit.sp
 import com.example.ai.AppScreenTarget
 import com.example.data.local.UserSettings
@@ -244,6 +252,7 @@ fun AiHeadmasterScreen(
     val strings = LocalAppStrings.current
     var inputText by remember { mutableStateOf("") }
     var isInputFocused by remember { mutableStateOf(false) }
+    var forceSlashMenu by remember { mutableStateOf(false) }
     var attachedImageUri by remember { mutableStateOf<Uri?>(null) }
     var showClearConfirm by remember { mutableStateOf(false) }
     var isLiveListening by remember { mutableStateOf(false) }
@@ -381,7 +390,9 @@ fun AiHeadmasterScreen(
         }
     }
 
-    LaunchedEffect(messages.size, coachUiState) {
+    val isImeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+
+    LaunchedEffect(messages.size, coachUiState, isImeVisible) {
         if (messages.isNotEmpty()) {
             listState.animateScrollToItem(messages.lastIndex)
         }
@@ -415,6 +426,7 @@ fun AiHeadmasterScreen(
         } else {
             when (state.settings.coachLanguage) {
                 CoachLanguage.BENGALI -> listOf(
+                    CoachQuickPrompt("weekly_summary", "সাপ্তাহিক রিপোর্ট", "/summary"),
                     CoachQuickPrompt("workmode", "অফিস শুরু", "অফিস শুরু! ফোকাস সেশন, শিল্ড ও সোশ্যাল ব্লক চালু করো।"),
                     CoachQuickPrompt("morning", "সকালের ব্রিফিং", "আজকের কাজের জন্য আমাকে একটি কঠোর সকালের ডিসিপ্লিন ব্রিফিং দাও।"),
                     CoachQuickPrompt("distraction", "মনোযোগ ফেরাও", "আমার এখন রিলস বা ইউটিউব শর্টস দেখতে ইচ্ছে করছে। আমাকে শক্তভাবে থামাও।"),
@@ -422,6 +434,7 @@ fun AiHeadmasterScreen(
                     CoachQuickPrompt("review", "দৈনিক রিভিউ", "আমার আজকের ফোকাস স্কোর বিশ্লেষণ করো এবং কাল কী ঠিক করতে হবে বলো।")
                 )
                 CoachLanguage.BILINGUAL -> listOf(
+                    CoachQuickPrompt("weekly_summary", "Weekly Summary", "/summary"),
                     CoachQuickPrompt("workmode", "Office Shuru", "Office shuru! Focus session, Shield ar social block chalu koro."),
                     CoachQuickPrompt("morning", "Morning Briefing", "আজকের সব task দেখে আমাকে একটা sharp morning focus plan দাও।"),
                     CoachQuickPrompt("distraction", "Stop Scrolling", "এখন Facebook বা Reels দেখার ইচ্ছা করছে, আমাকে শক্তভাবে থামাও আর কাজে ফেরাও।"),
@@ -429,6 +442,7 @@ fun AiHeadmasterScreen(
                     CoachQuickPrompt("review", "Daily Review", "আমার আজকের focus score আর social usage review করে কাল কী ঠিক করবো বলো।")
                 )
                 CoachLanguage.ENGLISH -> listOf(
+                    CoachQuickPrompt("weekly_summary", "Weekly Summary", "/summary"),
                     CoachQuickPrompt("workmode", "Start Work Mode", "Start work mode now: focus timer, shield, and block all social apps."),
                     CoachQuickPrompt("morning", "Morning Briefing", "Give me a strict morning discipline briefing for my tasks today."),
                     CoachQuickPrompt("distraction", "Stop Distraction", "I feel like scrolling Reels or YouTube Shorts right now. Stop me firmly."),
@@ -475,33 +489,43 @@ fun AiHeadmasterScreen(
             trailing = {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(0.dp)
                 ) {
-                    // Explicit Online / Offline status toggle
-                    FilterChip(
-                        selected = !isOffline,
-                        onClick = { onUpdateSettings { it.copy(offlineCoachOnly = !it.offlineCoachOnly) } },
-                        leadingIcon = {
+                    // Compact Online / Offline status pill so title stays fully readable
+                    Surface(
+                        color = if (isOffline) palette.amberContainer else palette.emeraldContainer,
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(
+                            0.75.dp,
+                            if (isOffline) palette.amberWarning.copy(alpha = 0.5f) else palette.emeraldSuccess.copy(alpha = 0.45f)
+                        ),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(50))
+                            .clickable { onUpdateSettings { it.copy(offlineCoachOnly = !it.offlineCoachOnly) } }
+                            .testTag("coach_online_toggle")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
                             Icon(
                                 imageVector = if (isOffline) Icons.Default.CloudOff else Icons.Default.CloudDone,
                                 contentDescription = null,
                                 tint = if (isOffline) palette.amberWarning else palette.emeraldSuccess,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(14.dp)
                             )
-                        },
-                        label = {
                             Text(
                                 text = if (isOffline) strings.coachOfflineLabel else strings.coachOnlineLabel,
+                                style = MaterialTheme.typography.labelSmall,
                                 maxLines = 1,
-                                fontWeight = FontWeight.SemiBold
+                                softWrap = false,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isOffline) palette.amberWarning else palette.emeraldSuccess
                             )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = palette.emeraldContainer,
-                            selectedLabelColor = palette.emeraldSuccess
-                        ),
-                        modifier = Modifier.testTag("coach_online_toggle")
-                    )
+                        }
+                    }
                     IconButton(
                         onClick = onStopSpeaking,
                         modifier = Modifier.testTag("stop_tts_button")
@@ -510,7 +534,7 @@ fun AiHeadmasterScreen(
                             imageVector = Icons.AutoMirrored.Filled.VolumeOff,
                             contentDescription = strings.coachStopVoiceLabel,
                             tint = palette.crimsonError,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(19.dp)
                         )
                     }
                     IconButton(
@@ -522,7 +546,7 @@ fun AiHeadmasterScreen(
                             imageVector = Icons.Default.DeleteSweep,
                             contentDescription = "Clear chat history",
                             tint = if (messages.isNotEmpty() && !isBusy) palette.textSecondary else palette.textMuted,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(19.dp)
                         )
                     }
                 }
@@ -825,7 +849,7 @@ fun AiHeadmasterScreen(
                     }
                 }
             }
-            if (visibleQuickPrompts.isNotEmpty() || state.settings.hiddenCoachPrompts.isNotEmpty()) {
+            if (!isImeVisible && (visibleQuickPrompts.isNotEmpty() || state.settings.hiddenCoachPrompts.isNotEmpty())) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1026,9 +1050,150 @@ fun AiHeadmasterScreen(
                 if (canSend && (prompt.isNotEmpty() || uri != null)) {
                     onSendMessageWithImage(prompt, autoSpeakEnabled, uri)
                     inputText = ""
+                    forceSlashMenu = false
                     attachedImageUri = null
                 }
             }
+
+            // Telegram-style / command menu & @ task/app mention picker
+            val slashQuery = if (!isAssistant) {
+                extractSlashQuery(inputText) ?: if (forceSlashMenu) "/" else null
+            } else null
+            val atMention = if (!isAssistant && slashQuery == null) extractAtMentionQuery(inputText) else null
+            val filteredSlashCommands = remember(slashQuery) {
+                if (slashQuery == null) emptyList()
+                else COACH_SLASH_COMMANDS.filter { cmd ->
+                    slashQuery == "/" || cmd.command.startsWith(slashQuery) || cmd.title.contains(slashQuery.removePrefix("/"), ignoreCase = true)
+                }
+            }
+            val isBlockMention = inputText.trimStart().startsWith("/block", ignoreCase = true)
+            val mentionSuggestions = remember(atMention, isBlockMention, state.tasks, state.blockedApps) {
+                if (atMention == null) emptyList()
+                else {
+                    val q = atMention.second.trim().lowercase()
+                    if (isBlockMention) {
+                        val apps = state.blockedApps.map { it.appLabel.ifBlank { it.packageName } }
+                            .ifEmpty { listOf("Facebook", "Instagram", "YouTube", "TikTok") }
+                            .distinctBy { it.lowercase() }
+                        apps.filter { q.isEmpty() || it.lowercase().contains(q) }
+                            .take(6)
+                            .map { Triple(it, "App", "$it ") }
+                    } else {
+                        state.tasks
+                            .filter { it.status != TaskStatus.COMPLETED.name }
+                            .filter { q.isEmpty() || it.title.lowercase().contains(q) }
+                            .take(6)
+                            .map { tk ->
+                                val tag = if (inputText.trimStart().startsWith("/done", ignoreCase = true)) {
+                                    "${tk.estimatedMinutes}m"
+                                } else {
+                                    "${tk.estimatedMinutes}m • tap to select"
+                                }
+                                Triple(tk.title, tag, "${tk.title} ")
+                            }
+                    }
+                }
+            }
+
+            if (filteredSlashCommands.isNotEmpty() || mentionSuggestions.isNotEmpty()) {
+                Surface(
+                    color = palette.card,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, palette.tealPrimary.copy(alpha = 0.45f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 220.dp)
+                        .testTag("coach_command_popup")
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp)
+                    ) {
+                        if (filteredSlashCommands.isNotEmpty()) {
+                            filteredSlashCommands.forEach { cmd ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            inputText = cmd.insertText
+                                            forceSlashMenu = false
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 9.dp)
+                                        .testTag("slash_cmd_${cmd.command.removePrefix("/")}"),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = cmd.command,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.Bold,
+                                                color = palette.tealPrimary
+                                            )
+                                            Text(
+                                                text = cmd.title,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = palette.textPrimary
+                                            )
+                                        }
+                                        Text(
+                                            text = cmd.subtitle,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = palette.textSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    if (cmd.mentionHint != MentionMode.NONE) {
+                                        Text(
+                                            text = "@",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = palette.blueSecondary
+                                        )
+                                    }
+                                }
+                            }
+                        } else if (atMention != null) {
+                            mentionSuggestions.forEach { (label, meta, insertVal) ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            inputText = inputText.substring(0, atMention.first + 1) + insertVal
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium,
+                                        color = palette.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                    )
+                                    Text(
+                                        text = meta,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = palette.tealPrimary,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             val compactPlaceholder = if (isAssistant) {
                 when (uiLang) {
                     UiLanguage.BANGLA -> "অ্যাপ, গান বা ছবি..."
@@ -1037,9 +1202,9 @@ fun AiHeadmasterScreen(
                 }
             } else {
                 when (uiLang) {
-                    UiLanguage.BANGLA -> "কমান্ড লিখুন..."
-                    UiLanguage.BANGLISH -> "Command likhun..."
-                    UiLanguage.ENGLISH -> "Command Coach..."
+                    UiLanguage.BANGLA -> "কমান্ড লিখুন বা / দিন..."
+                    UiLanguage.BANGLISH -> "Command ba / likhun..."
+                    UiLanguage.ENGLISH -> "Command or type /..."
                 }
             }
             Row(
@@ -1047,6 +1212,33 @@ fun AiHeadmasterScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
+                if (!isAssistant) {
+                    Surface(
+                        color = if (forceSlashMenu || slashQuery != null) palette.tealContainer else palette.card,
+                        shape = CircleShape,
+                        border = BorderStroke(
+                            0.9.dp,
+                            if (forceSlashMenu || slashQuery != null) palette.tealPrimary else palette.outline.copy(alpha = 0.6f)
+                        ),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .clickable(enabled = !isBusy) {
+                                forceSlashMenu = !forceSlashMenu
+                            }
+                            .testTag("ai_slash_menu_button")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = "/",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.tealPrimary
+                            )
+                        }
+                    }
+                }
                 IconButton(
                     onClick = {
                         photoPickerLauncher.launch(

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
@@ -66,6 +67,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -92,9 +94,13 @@ import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.LocalAppStrings
 import com.example.ui.screens.AiHeadmasterScreen
 import com.example.ui.screens.AppBlockerScreen
+import com.example.ui.screens.ClientsScreen
 import com.example.ui.screens.DashboardScreen
+import com.example.ui.screens.EventsScreen
 import com.example.ui.screens.FocusModeScreen
 import com.example.ui.screens.HelpAndAboutScreen
+import com.example.ui.screens.MoneyScreen
+import com.example.ui.screens.NotesScreen
 import com.example.ui.screens.OnboardingScreen
 import com.example.ui.screens.ReportsAndLogsScreen
 import com.example.ui.screens.SettingsScreen
@@ -127,13 +133,19 @@ private enum class OverlayDestination {
     NONE,
     REPORTS_LOGS,
     SETTINGS,
-    HELP_ABOUT
+    HELP_ABOUT,
+    MONEY,
+    CLIENTS,
+    NOTES,
+    EVENTS
 }
 
 class MainActivity : FragmentActivity() {
 
     private var returnToTasksTrigger by mutableStateOf(false)
     private var requestedTabTrigger by mutableStateOf<MainTab?>(null)
+    private var requestedOverlayTrigger by mutableStateOf<OverlayDestination?>(null)
+    private var requestedMoneyAddTrigger by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -179,7 +191,11 @@ class MainActivity : FragmentActivity() {
                     openTasksRequested = returnToTasksTrigger,
                     onConsumeOpenTasksRequest = { returnToTasksTrigger = false },
                     requestedTab = requestedTabTrigger,
-                    onConsumeRequestedTab = { requestedTabTrigger = null }
+                    onConsumeRequestedTab = { requestedTabTrigger = null },
+                    requestedOverlay = requestedOverlayTrigger,
+                    onConsumeRequestedOverlay = { requestedOverlayTrigger = null },
+                    requestedMoneyAdd = requestedMoneyAddTrigger,
+                    onConsumeRequestedMoneyAdd = { requestedMoneyAddTrigger = false }
                 )
             }
         }
@@ -201,6 +217,12 @@ class MainActivity : FragmentActivity() {
             "TASKS" -> requestedTabTrigger = MainTab.TASKS
             "SHIELD" -> requestedTabTrigger = MainTab.BLOCKER
             "COACH" -> requestedTabTrigger = MainTab.COACH
+            "EVENTS" -> requestedOverlayTrigger = OverlayDestination.EVENTS
+            "MONEY" -> requestedOverlayTrigger = OverlayDestination.MONEY
+            "MONEY_ADD" -> {
+                requestedOverlayTrigger = OverlayDestination.MONEY
+                requestedMoneyAddTrigger = true
+            }
         }
     }
 }
@@ -211,7 +233,11 @@ private fun FocusCommanderAppRoot(
     openTasksRequested: Boolean,
     onConsumeOpenTasksRequest: () -> Unit,
     requestedTab: MainTab?,
-    onConsumeRequestedTab: () -> Unit
+    onConsumeRequestedTab: () -> Unit,
+    requestedOverlay: OverlayDestination?,
+    onConsumeRequestedOverlay: () -> Unit,
+    requestedMoneyAdd: Boolean,
+    onConsumeRequestedMoneyAdd: () -> Unit
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -235,6 +261,7 @@ private fun FocusCommanderAppRoot(
     val driveBackups by viewModel.driveBackups.collectAsStateWithLifecycle()
     val pendingDriveAuthIntent by viewModel.pendingDriveAuthIntent.collectAsStateWithLifecycle()
     val lastOverrideReason by viewModel.lastOverrideReason.collectAsStateWithLifecycle()
+    val personalHubState by viewModel.personalHubState.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
     var currentTab by rememberSaveable { mutableStateOf(MainTab.DASHBOARD) }
@@ -372,6 +399,12 @@ private fun FocusCommanderAppRoot(
         onConsumeRequestedTab()
     }
 
+    LaunchedEffect(requestedOverlay) {
+        val ov = requestedOverlay ?: return@LaunchedEffect
+        overlayDest = ov
+        onConsumeRequestedOverlay()
+    }
+
     LaunchedEffect(snackbarEvent) {
         val ev = snackbarEvent ?: return@LaunchedEffect
         val result = snackbarHostState.showSnackbar(
@@ -423,13 +456,14 @@ private fun FocusCommanderAppRoot(
     Box(modifier = Modifier.fillMaxSize()) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useRail = maxWidth >= 600.dp
+        val isImeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
         Scaffold(
             containerColor = palette.canvas,
             contentWindowInsets = WindowInsets.safeDrawing,
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             bottomBar = {
-                if (!useRail && !hasOverlay) {
+                if (!useRail && !hasOverlay && !isImeVisible) {
                     Column {
                         HorizontalDivider(thickness = 0.5.dp, color = palette.outline.copy(alpha = 0.35f))
                         NavigationBar(
@@ -634,6 +668,57 @@ private fun FocusCommanderAppRoot(
                             uiLanguage = state.settings.uiLanguage,
                             onBack = { overlayDest = OverlayDestination.SETTINGS }
                         )
+                        OverlayDestination.MONEY -> MoneyScreen(
+                            entries = personalHubState.financeEntries,
+                            uiLanguage = state.settings.uiLanguage,
+                            onBack = { overlayDest = OverlayDestination.NONE },
+                            onAddEntry = { type, amount, cat, note, person, dateMillis ->
+                                viewModel.addFinanceEntry(type, amount, cat, note, person, dateMillis)
+                            },
+                            onToggleSettled = { viewModel.toggleFinanceSettled(it) },
+                            onDeleteEntry = { viewModel.deleteFinanceEntry(it) },
+                            openAddOnStart = requestedMoneyAdd,
+                            onConsumedOpenAdd = onConsumeRequestedMoneyAdd
+                        )
+                        OverlayDestination.CLIENTS -> ClientsScreen(
+                            clients = personalHubState.clients,
+                            uiLanguage = state.settings.uiLanguage,
+                            onBack = { overlayDest = OverlayDestination.NONE },
+                            onSaveClient = { id, name, country, contact, notes, bill, currency, markPaid ->
+                                viewModel.saveClient(id, name, country, contact, notes, bill, currency, markPaid)
+                            },
+                            onTogglePaid = { clientId ->
+                                viewModel.toggleClientPaidStatus(clientId)
+                            },
+                            onAddPayment = { clientId, amount, note ->
+                                viewModel.addClientPayment(clientId, amount, note)
+                            },
+                            onDeleteClient = { viewModel.deleteClient(it) }
+                        )
+                        OverlayDestination.NOTES -> NotesScreen(
+                            notes = personalHubState.notes,
+                            uiLanguage = state.settings.uiLanguage,
+                            onBack = { overlayDest = OverlayDestination.NONE },
+                            onSaveNote = { id, title, content, tag ->
+                                viewModel.savePersonalNote(id, title, content, tag)
+                            },
+                            onTogglePin = { viewModel.togglePersonalNotePin(it) },
+                            onDeleteNote = { viewModel.deletePersonalNote(it) },
+                            onConvertToTask = { note ->
+                                viewModel.convertNoteToTask(note)
+                                overlayDest = OverlayDestination.NONE
+                                currentTab = MainTab.TASKS
+                            }
+                        )
+                        OverlayDestination.EVENTS -> EventsScreen(
+                            events = personalHubState.events,
+                            uiLanguage = state.settings.uiLanguage,
+                            onBack = { overlayDest = OverlayDestination.NONE },
+                            onSaveEvent = { id, title, dateMillis, category, note ->
+                                viewModel.saveEvent(id, title, dateMillis, category, note)
+                            },
+                            onDeleteEvent = { viewModel.deleteEvent(it) }
+                        )
                         OverlayDestination.NONE -> when (activeTab) {
                             MainTab.DASHBOARD -> DashboardScreen(
                                 state = state,
@@ -658,6 +743,10 @@ private fun FocusCommanderAppRoot(
                                     requestedReportsTab = 0
                                     overlayDest = OverlayDestination.REPORTS_LOGS
                                 },
+                                onOpenMoneyClick = { overlayDest = OverlayDestination.MONEY },
+                                onOpenClientsClick = { overlayDest = OverlayDestination.CLIENTS },
+                                onOpenNotesClick = { overlayDest = OverlayDestination.NOTES },
+                                onOpenEventsClick = { overlayDest = OverlayDestination.EVENTS },
                                 onToggleRoutineDoneToday = { viewModel.toggleRoutineBlockCompletedToday(it) },
                                 onPlayDailyMotivation = { viewModel.playDailyMotivationNow() },
                                 onQuickStartTaskFocus = { task ->

@@ -263,17 +263,67 @@ object CoachControlParser {
         return CoachControlResponse(reply = reply, actions = parsedActions)
     }
 
+    private val subtaskMarkerRegex = Regex(
+        """sub\s*[-_ ]?\s*tasks?(?:\s*[:\-]|\s+(?:list|items?|steps?|styles?|designs?|patterns?|is|are|gulo|গুলো))*\s*[:\-]?\s*""",
+        RegexOption.IGNORE_CASE
+    )
+    private val trailingDurationRegex = Regex(
+        """[.,;।\-–—\s]*\b\d+(?:\.\d+)?\s*(?:min|mins|minute|minutes|munit|munite|munites|mnt|m|hr|hrs|hour|hours|ghonta|ghontay|মিনিট|মিনিটে|মিনিটের|ঘণ্টা|ঘন্টা|ঘণ্টায়|ঘন্টায়)\b(?:\s*(?:time\s*[ae]|সময়ে|সময়ে|porjonto|পর্যন্ত|dhor[eo]|ধরে|add\s*koro|যোগ\s*করো|set\s*koro|সেট\s*করো|please|pls|plz))?.*$""",
+        RegexOption.IGNORE_CASE
+    )
+    private val trailingCommandNoiseRegex = Regex(
+        """[.,;।\-–—\s]*(?:please|pls|plz|add\s*(?:kore\s*)?(?:dao|dibe|koro)|task\s*[ae]\s*add\s*koro|যোগ\s*কর[োে])\s*$""",
+        RegexOption.IGNORE_CASE
+    )
+    private val leadingStyleNoiseRegex = Regex(
+        """^(?:(?:style|styles|design|designs|pattern|patterns)\s*[:\-]\s*|(?:and|ar|ও|এবং)\s+)""",
+        RegexOption.IGNORE_CASE
+    )
+
+    private fun extractSubtaskSegment(raw: String): String {
+        val normalized = normalizeDigits(raw)
+        val markerMatch = subtaskMarkerRegex.find(normalized)
+        val afterMarker = if (markerMatch != null && markerMatch.range.last + 1 < normalized.length) {
+            normalized.substring(markerMatch.range.last + 1)
+        } else {
+            normalized
+        }
+        return afterMarker
+            .replace(trailingDurationRegex, "")
+            .replace(trailingCommandNoiseRegex, "")
+            .trim()
+    }
+
+    private fun sanitizeSubtaskItem(raw: String): String {
+        var cleaned = normalizeDigits(raw).trim()
+        val markerMatch = subtaskMarkerRegex.find(cleaned)
+        if (markerMatch != null && markerMatch.range.last + 1 < cleaned.length) {
+            cleaned = cleaned.substring(markerMatch.range.last + 1).trim()
+            cleaned = cleaned.replace(
+                Regex("""^(?:style|styles|design|designs|pattern|patterns)\s+(?=[A-Za-z0-9\u0980-\u09FF])""", RegexOption.IGNORE_CASE),
+                ""
+            ).trim()
+        }
+        cleaned = cleaned
+            .replace(trailingDurationRegex, "")
+            .replace(trailingCommandNoiseRegex, "")
+            .trim('"', '\'', '(', ')', '[', ']', ' ')
+            .trimEnd('.', '।', ',', ';', ':', '-')
+            .replace(leadingStyleNoiseRegex, "")
+            .trim()
+        return cleaned
+    }
+
     private fun splitExplicitItems(rawList: String): List<String> {
-        return rawList
+        val segment = extractSubtaskSegment(rawList)
+            .replace(
+                Regex("""^(?:style|styles|design|designs|pattern|patterns)\s+(?=[A-Za-z0-9\u0980-\u09FF])""", RegexOption.IGNORE_CASE),
+                ""
+            )
+        return segment
             .replace(Regex("""\s+(?:and|r|ar|ও|এবং)\s+""", RegexOption.IGNORE_CASE), ",")
             .split(',', '+', '&', '\n', ';', '/')
-            .map {
-                it.trim()
-                    .trim('"', '\'', '(', ')', '[', ']')
-                    .trimEnd('.', '।')
-                    .replace(Regex("""^(?:style|styles|design|designs|pattern)\s*[:\-]\s*""", RegexOption.IGNORE_CASE), "")
-                    .trim()
-            }
+            .map { sanitizeSubtaskItem(it) }
             .filter { it.isNotBlank() && it.length in 2..48 }
             .distinctBy { it.lowercase() }
     }
@@ -285,7 +335,10 @@ object CoachControlParser {
         aiSubtasks: List<String>
     ): Pair<String, List<String>> {
         var cleanTitle = enrichTaskTitleIfGeneric(rawTitle, userMessage)
-        val cleanedAiSubtasks = aiSubtasks.map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
+        val cleanedAiSubtasks = aiSubtasks
+            .map { sanitizeSubtaskItem(it) }
+            .filter { it.isNotEmpty() }
+            .distinctBy { it.lowercase() }
         if (cleanedAiSubtasks.isNotEmpty()) {
             val formattedTitle = formatStyleNestPatternTitle(cleanTitle, userMessage, cleanedAiSubtasks.size)
             return formattedTitle to cleanedAiSubtasks
@@ -341,6 +394,16 @@ object CoachControlParser {
 
     fun inferFallbackSubtasksIfMentioned(userMessage: String, title: String, description: String): List<String> {
         val combined = normalizeDigits("$userMessage $title $description")
+
+        // A0) Prefer explicit "sub task ..." marker segment first so title prefix is never leaked
+        for (source in listOf(userMessage, description)) {
+            if (subtaskMarkerRegex.containsMatchIn(source)) {
+                val markedItems = splitExplicitItems(source)
+                if (markedItems.size in 1..10) {
+                    return markedItems
+                }
+            }
+        }
 
         // A) Check explicit colon list in userMessage or description
         for (source in listOf(userMessage, description, title)) {

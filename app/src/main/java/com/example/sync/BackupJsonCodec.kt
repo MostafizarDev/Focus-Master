@@ -30,10 +30,14 @@ data class ImportBackupSummary(
     val subtasks: Int,
     val dailyLogs: Int,
     val scheduleBlocks: Int,
-    val blockedApps: Int
+    val blockedApps: Int,
+    val personalHubJson: String? = null,
+    val personalHubCount: Int = 0
 ) {
-    fun format(): String =
-        "Imported $tasks tasks, $subtasks subtasks, $dailyLogs logs, $scheduleBlocks routines, $blockedApps apps."
+    fun format(): String {
+        val base = "Imported $tasks tasks, $subtasks subtasks, $dailyLogs logs, $scheduleBlocks routines, $blockedApps apps"
+        return if (personalHubCount > 0) "$base, $personalHubCount hub items." else "$base."
+    }
 }
 
 object BackupJsonCodec {
@@ -43,7 +47,11 @@ object BackupJsonCodec {
         "ROUTINE", "WORK", "FAMILY", "PLANNING", "GROWTH", "REVIEW", "REST", "LEARNING", "HEALTH"
     )
 
-    suspend fun exportToJson(db: FocusDatabase, settings: UserSettings): String = withContext(Dispatchers.IO) {
+    suspend fun exportToJson(
+        db: FocusDatabase,
+        settings: UserSettings,
+        personalHubJson: String? = null
+    ): String = withContext(Dispatchers.IO) {
         val tasks = db.taskDao().getAllTasksOnce()
         val subtasks = db.taskDao().getAllSubtasksOnce()
         val logs = db.dailyLogAndScheduleDao().getAllDailyLogsOnce()
@@ -152,6 +160,11 @@ object BackupJsonCodec {
                     })
                 }
             })
+            if (!personalHubJson.isNullOrBlank()) {
+                runCatching { JSONObject(personalHubJson) }.getOrNull()?.let { hubObj ->
+                    put("personalHub", hubObj)
+                }
+            }
         }.toString(2)
     }
 
@@ -356,12 +369,23 @@ object BackupJsonCodec {
                     }
                 }
 
+                val hubObj = root.optJSONObject("personalHub")
+                val hubJsonStr = hubObj?.toString()
+                val hubItemsCount = if (hubObj != null) {
+                    (hubObj.optJSONArray("finance")?.length() ?: 0) +
+                        (hubObj.optJSONArray("clients")?.length() ?: 0) +
+                        (hubObj.optJSONArray("notes")?.length() ?: 0) +
+                        (hubObj.optJSONArray("events")?.length() ?: 0)
+                } else 0
+
                 ImportBackupSummary(
                     tasks = tasksCount,
                     subtasks = subtasksCount,
                     dailyLogs = logsCount,
                     scheduleBlocks = blocksCount,
-                    blockedApps = appsCount
+                    blockedApps = appsCount,
+                    personalHubJson = hubJsonStr,
+                    personalHubCount = hubItemsCount
                 )
             }
         }

@@ -8,6 +8,7 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.example.data.hub.PersonalHubStore
 import com.example.data.local.FocusDatabase
 import com.example.data.local.UserSettingsStore
 import kotlinx.coroutines.flow.first
@@ -31,7 +32,8 @@ class DriveAutoBackupWorker(
         }
 
         val db = FocusDatabase.getInstance(applicationContext)
-        val json = BackupJsonCodec.exportToJson(db, settings)
+        val hubJson = PersonalHubStore(applicationContext).exportJson()
+        val json = BackupJsonCodec.exportToJson(db, settings, personalHubJson = hubJson)
         val uploaded = manager.uploadBackup(auth.accessToken, json).getOrNull()
         if (uploaded != null) {
             store.update {
